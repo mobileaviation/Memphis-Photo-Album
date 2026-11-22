@@ -1,0 +1,28 @@
+"""Small, additive schema upgrades for existing MariaDB installations."""
+from sqlalchemy import inspect, text
+from sqlalchemy.engine import Engine
+
+
+def upgrade_schema(engine: Engine) -> None:
+    columns = {column["name"] for column in inspect(engine).get_columns("photos")}
+    with engine.begin() as connection:
+        for name, sql_type in {
+            "latitude": "DOUBLE", "longitude": "DOUBLE", "iso": "INTEGER",
+            "exposure_time": "DOUBLE", "aperture": "DOUBLE", "lens": "VARCHAR(255)",
+        }.items():
+            if name not in columns:
+                connection.execute(text(f"ALTER TABLE photos ADD COLUMN IF NOT EXISTS {name} {sql_type} NULL"))
+    inspector = inspect(engine)
+    if inspector.has_table("notifications"):
+        notification_columns = {column["name"] for column in inspector.get_columns("notifications")}
+        with engine.begin() as connection:
+            if "first_photo_id" not in notification_columns:
+                connection.execute(text("ALTER TABLE notifications ADD COLUMN IF NOT EXISTS first_photo_id INTEGER NULL"))
+            foreign_keys = inspector.get_foreign_keys("notifications")
+            if not any("first_photo_id" in key["constrained_columns"] for key in foreign_keys):
+                connection.execute(text("ALTER TABLE notifications ADD CONSTRAINT fk_notifications_first_photo FOREIGN KEY (first_photo_id) REFERENCES photos(id) ON DELETE SET NULL"))
+    if inspector.has_table("push_subscriptions"):
+        subscription_columns = {column["name"] for column in inspector.get_columns("push_subscriptions")}
+        if "locale" not in subscription_columns:
+            with engine.begin() as connection:
+                connection.execute(text("ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS locale VARCHAR(2) NOT NULL DEFAULT 'en'"))

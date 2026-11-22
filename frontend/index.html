@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#fff8e7" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Memphis" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta
+      name="description"
+      content="Memphis Photo Album - a bold, colorful photo manager for shared albums."
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23fff8e7'/%3E%3Ccircle cx='26' cy='27' r='15' fill='%23ff4d6d' stroke='%231b1b1f' stroke-width='4'/%3E%3Cpath d='M28 44 L46 20 L54 46 Z' fill='%233ddc97' stroke='%231b1b1f' stroke-width='4'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>Memphis Photo Album</title>
+  </head>
+  <body>
+    <section id="app-recovery" hidden style="margin:24px auto;padding:24px;max-width:520px;background:#fffdf7;color:#1b1b1f;border:3px solid #1b1b1f;border-radius:18px;font-family:system-ui,sans-serif">
+      <h1>Let’s get your album open</h1>
+      <p>The app could not finish loading. This can happen after an update or when cached files are out of date.</p>
+      <p id="app-recovery-detail" style="overflow-wrap:anywhere"></p>
+      <button id="app-reload" type="button" style="padding:12px;margin:4px">Reload app</button>
+      <button id="app-repair" type="button" style="padding:12px;margin:4px">Refresh app files</button>
+      <p id="app-recovery-status" role="status">Refreshing app files does not delete your photos, albums, or account.</p>
+    </section>
+    <noscript><p style="padding:24px;font-family:system-ui">JavaScript must be enabled to open Memphis Photo Album.</p></noscript>
+    <div id="app"></div>
+    <script src="/startup.js"></script>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

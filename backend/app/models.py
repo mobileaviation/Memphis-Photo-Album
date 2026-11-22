@@ -1,0 +1,205 @@
+"""SQLAlchemy models for the photo album application."""
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Float,
+    Index,
+    Integer,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .database import Base
+
+ROLES = ("admin", "editor", "viewer")
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    email: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default="viewer", index=True)
+    album_id: Mapped[int | None] = mapped_column(
+        ForeignKey("albums.id", ondelete="SET NULL", name="fk_users_album"),
+        nullable=True,
+        index=True,
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    album: Mapped["Album | None"] = relationship(
+        "Album", back_populates="members", foreign_keys=[album_id]
+    )
+    photos: Mapped[list["Photo"]] = relationship(
+        "Photo",
+        primaryjoin="Photo.uploaded_by == User.id",
+        foreign_keys="Photo.uploaded_by",
+        viewonly=True,
+    )
+
+
+class Album(Base):
+    __tablename__ = "albums"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    slug: Mapped[str] = mapped_column(String(180), unique=True, index=True, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    accent: Mapped[str] = mapped_column(String(20), nullable=False, default="pink")
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    members: Mapped[list[User]] = relationship(
+        "User", back_populates="album", foreign_keys="User.album_id"
+    )
+    categories: Mapped[list["Category"]] = relationship(
+        "Category",
+        back_populates="album",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    photos: Mapped[list["Photo"]] = relationship(
+        "Photo",
+        back_populates="album",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class Category(Base):
+    __tablename__ = "categories"
+    __table_args__ = (
+        Index("ix_categories_album_parent", "album_id", "parent_id"),
+        Index("ix_categories_album_sort", "album_id", "sort_order"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    album_id: Mapped[int] = mapped_column(
+        ForeignKey("albums.id", ondelete="CASCADE", name="fk_categories_album"),
+        nullable=False,
+        index=True,
+    )
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("categories.id", ondelete="CASCADE", name="fk_categories_parent"),
+        nullable=True,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(140), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    album: Mapped[Album] = relationship("Album", back_populates="categories")
+    parent: Mapped["Category | None"] = relationship(
+        "Category", remote_side="Category.id", back_populates="children"
+    )
+    children: Mapped[list["Category"]] = relationship(
+        "Category",
+        back_populates="parent",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    photos: Mapped[list["Photo"]] = relationship(
+        "Photo", back_populates="category", passive_deletes=True
+    )
+
+
+class Photo(Base):
+    __tablename__ = "photos"
+    __table_args__ = (
+        Index("ix_photos_album_created", "album_id", "created_at"),
+        Index("ix_photos_album_category", "album_id", "category_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    album_id: Mapped[int] = mapped_column(
+        ForeignKey("albums.id", ondelete="CASCADE", name="fk_photos_album"),
+        nullable=False,
+        index=True,
+    )
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("categories.id", ondelete="SET NULL", name="fk_photos_category"),
+        nullable=True,
+        index=True,
+    )
+    storage_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    thumb_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    original_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(100), nullable=False, default="image/jpeg")
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tags: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    taken_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    iso: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    exposure_time: Mapped[float | None] = mapped_column(Float, nullable=True)
+    aperture: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lens: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    uploaded_by: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    album: Mapped[Album] = relationship("Album", back_populates="photos")
+    category: Mapped[Category | None] = relationship("Category", back_populates="photos")
+    uploader: Mapped[User | None] = relationship(
+        "User",
+        primaryjoin="Photo.uploaded_by == User.id",
+        foreign_keys=[uploaded_by],
+        viewonly=True,
+    )
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (Index("ix_notifications_user_created", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id", ondelete="CASCADE"), nullable=False)
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
+    first_photo_id: Mapped[int | None] = mapped_column(ForeignKey("photos.id", ondelete="SET NULL", name="fk_notifications_first_photo"), nullable=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(String(500), nullable=False)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    push_processed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    push_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class PushSubscription(Base):
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    endpoint_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False)
+    p256dh: Mapped[str] = mapped_column(String(128), nullable=False)
+    auth: Mapped[str] = mapped_column(String(64), nullable=False)
+    locale: Mapped[str] = mapped_column(String(2), nullable=False, default="en", server_default="en")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())

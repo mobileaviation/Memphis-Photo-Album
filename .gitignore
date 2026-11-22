@@ -221,3 +221,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Memphis Photo Album: local dependencies, uploads and secrets
+node_modules/
+/backend/vendor/
+/backend/media/
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.sql
+*.sqlite
+*.sqlite3
+
+# The upstream Python template ignores lib/; these are frontend source files.
+!frontend/src/lib/
+!frontend/src/lib/**

@@ -1,0 +1,202 @@
+from __future__ import annotations
+
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..deps import require_admin
+from ..models import Album, Category, Photo, User
+from ..schemas import MessageOut, UserCreate, UserOut, UserUpdate
+from ..security import hash_password
+from ..serializers import user_out
+
+router = APIRouter(prefix="/users", tags=["users"])
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _validate_email(email: str | None) -> str | None:
+    if email is None:
+        return None
+    email = email.strip()
+    if not email:
+        return None
+    if not EMAIL_RE.match(email):
+        raise HTTPException(status_code=400, detail="Please enter a valid e-mail address.")
+    return email
+
+
+def _active_admin_count(db: Session, exclude_id: int | None = None) -> int:
+    query = db.query(func.count(User.id)).filter(User.role == "admin", User.is_active.is_(True))
+    if exclude_id is not None:
+        query = query.filter(User.id != exclude_id)
+    return int(query.scalar() or 0)
+
+
+def _check_album(db: Session, album_id: int | None) -> int | None:
+    if album_id is None:
+        return None
+    if not db.get(Album, album_id):
+        raise HTTPException(status_code=400, detail="The selected album does not exist.")
+    return album_id
+
+
+@router.get("", response_model=list[UserOut])
+def list_users(
+    q: str | None = Query(default=None, max_length=120),
+    role: str | None = Query(default=None),
+    album_id: int | None = Query(default=None),
+    _: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> list[UserOut]:
+    query = db.query(User).options()
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                User.username.like(term),
+                User.display_name.like(term),
+                User.email.like(term),
+            )
+        )
+    if role in ("admin", "editor", "viewer"):
+        query = query.filter(User.role == role)
+    if album_id is not None:
+        query = query.filter(User.album_id == album_id)
+    users = query.order_by(User.role.asc(), User.display_name.asc()).all()
+    return [user_out(user) for user in users]
+
+
+@router.post("", response_model=UserOut, status_code=201)
+def create_user(
+    payload: UserCreate,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    username = payload.username.strip()
+    existing = (
+        db.query(User).filter(func.lower(User.username) == username.lower()).first()
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail="That username is already taken.")
+
+    email = _validate_email(payload.email)
+    if email:
+        duplicate = db.query(User).filter(func.lower(User.email) == email.lower()).first()
+        if duplicate:
+            raise HTTPException(status_code=409, detail="That e-mail address is already in use.")
+
+    album_id = payload.album_id
+    if payload.role == "admin":
+        album_id = None
+    else:
+        if album_id is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Members and viewers must be assigned to an album.",
+            )
+        _check_album(db, album_id)
+
+    user = User(
+        username=username,
+        email=email,
+        display_name=payload.display_name.strip(),
+        password_hash=hash_password(payload.password),
+        role=payload.role,
+        album_id=album_id,
+        is_active=payload.is_active,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user_out(user)
+
+
+@router.patch("/{user_id}", response_model=UserOut)
+def update_user(
+    user_id: int,
+    payload: UserUpdate,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    if payload.email is not None:
+        email = _validate_email(payload.email)
+        if email:
+            duplicate = (
+                db.query(User)
+                .filter(func.lower(User.email) == email.lower(), User.id != user.id)
+                .first()
+            )
+            if duplicate:
+                raise HTTPException(status_code=409, detail="That e-mail address is already in use.")
+        user.email = email
+    if payload.display_name is not None:
+        user.display_name = payload.display_name.strip()
+    if payload.password:
+        user.password_hash = hash_password(payload.password)
+
+    new_role = payload.role or user.role
+    new_active = user.is_active if payload.is_active is None else payload.is_active
+
+    if user.id == admin.id:
+        if new_role != "admin":
+            raise HTTPException(status_code=400, detail="You cannot remove your own admin role.")
+        if not new_active:
+            raise HTTPException(status_code=400, detail="You cannot disable your own account.")
+
+    if user.role == "admin" and (new_role != "admin" or not new_active):
+        if _active_admin_count(db, exclude_id=user.id) < 1:
+            raise HTTPException(
+                status_code=400, detail="At least one active administrator must remain."
+            )
+
+    if new_role == "admin":
+        user.album_id = None
+    else:
+        target_album = user.album_id
+        if "album_id" in payload.model_fields_set:
+            target_album = payload.album_id
+        if target_album is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Members and viewers must be assigned to an album.",
+            )
+        user.album_id = _check_album(db, target_album)
+
+    user.role = new_role
+    user.is_active = new_active
+    db.commit()
+    db.refresh(user)
+    return user_out(user)
+
+
+@router.delete("/{user_id}", response_model=MessageOut)
+def delete_user(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> MessageOut:
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if user.id == admin.id:
+        raise HTTPException(status_code=400, detail="You cannot delete your own account.")
+    if user.role == "admin" and _active_admin_count(db, exclude_id=user.id) < 1:
+        raise HTTPException(status_code=400, detail="At least one active administrator must remain.")
+
+    db.query(Photo).filter(Photo.uploaded_by == user.id).update(
+        {Photo.uploaded_by: None}, synchronize_session=False
+    )
+    db.query(Category).filter(Category.created_by == user.id).update(
+        {Category.created_by: None}, synchronize_session=False
+    )
+    db.delete(user)
+    db.commit()
+    return MessageOut(detail="User deleted.")
