@@ -10,6 +10,9 @@ Forward `/`, `/api/`, `/sw.js`, `/manifest.webmanifest`, `/assets/` and `/icons/
 to the backend, preserving their paths. Do not cache `/api/` responses at the proxy.
 No separate mobile app store package is needed.
 
+On Linux, `deploy/deploy-linux.sh` configures nginx and can obtain a Let's Encrypt
+certificate in the same run; see [DEPLOY.md](DEPLOY.md).
+
 `http://localhost:8000` is allowed for development on the same device.
 `http://192.168.x.x:8000` (or another plain HTTP LAN address) is **not** a secure
 context on a phone and will not enable service workers/PWA installation.

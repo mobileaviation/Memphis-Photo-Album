@@ -1,0 +1,2 @@
+# Keep Linux deployment scripts runnable on Linux checkouts.
+*.sh text eol=lf
