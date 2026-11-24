@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { mediaUrl } from '../api'
-import { formatBytes, formatDate } from '../lib/format'
+import { formatBytes, formatDate, formatDuration } from '../lib/format'
 import Icon from './Icon.vue'
 import PhotoLocation from './PhotoLocation.vue'
 import PhotoCameraInfo from './PhotoCameraInfo.vue'
@@ -23,6 +23,9 @@ const imageFailed = ref(false)
 const panel = ref(null)
 const slideDirection = ref('next')
 const sliding = ref(false)
+const motionPlaying = ref(false)
+const motionPlayer = ref(null)
+const motionError = ref('')
 
 const current = computed(() => props.photos[index.value] || null)
 const total = computed(() => props.photos.length)
@@ -43,6 +46,7 @@ const scrollOwner = Symbol('lightbox')
 
 function go(delta) {
   if (total.value < 2 || sliding.value) return
+  stopMotion()
   slideDirection.value = delta > 0 ? 'next' : 'prev'
   sliding.value = true
   index.value = (index.value + delta + total.value) % total.value
@@ -50,7 +54,33 @@ function go(delta) {
 }
 
 function close() {
+  stopMotion()
   emit('close')
+}
+
+function stopMotion() {
+  motionPlayer.value?.pause()
+  motionPlaying.value = false
+}
+
+async function toggleMotion() {
+  if (motionPlaying.value) { stopMotion(); return }
+  motionError.value = ''
+  motionPlaying.value = true
+  await nextTick()
+  try { await motionPlayer.value?.play() }
+  catch {
+    stopMotion()
+    motionError.value = 'The Live Photo video could not be played. Try downloading the original video.'
+  }
+}
+
+watch(() => current.value?.id, () => { stopMotion(); motionError.value = '' })
+
+function onVideoError(event) {
+  if (Number(event.target.dataset.photoId) !== current.value?.id) return
+  stopMotion()
+  motionError.value = current.value?.is_video ? 'The video could not be played. Try downloading the original.' : 'The Live Photo video could not be played. Try downloading the original video.'
 }
 
 function onImageSettled(event, failed = false) {
@@ -61,6 +91,7 @@ function onImageSettled(event, failed = false) {
 
 function onKeydown(event) {
   if (!props.open || document.querySelector('.modal-backdrop')) return
+  if (event.target.tagName === 'VIDEO' && event.key !== 'Escape') return
   if (event.key === 'Escape') {
     event.preventDefault()
     close()
@@ -72,6 +103,7 @@ function onKeydown(event) {
 }
 
 function onTouchStart(event) {
+  if (event.target.tagName === 'VIDEO') { touchStart = null; return }
   if (event.touches.length !== 1) {
     touchStart = null
     return
@@ -117,6 +149,7 @@ watch(
       panel.value?.focus()
       preload()
     } else {
+      stopMotion()
       sliding.value = false
       touchStart = null
       unlockScroll(scrollOwner)
@@ -147,6 +180,7 @@ watch(
 
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => {
+  stopMotion()
   window.removeEventListener('keydown', onKeydown)
   unlockScroll(scrollOwner)
 })
@@ -163,6 +197,11 @@ onBeforeUnmount(() => {
               <strong>{{ label }}</strong>
             </div>
             <div class="lightbox__tools">
+              <button v-if="current.is_live_photo" class="lb-btn" type="button" :aria-pressed="motionPlaying"
+                :title="$t(motionPlaying ? 'Show still photo' : 'Play Live Photo')"
+                :aria-label="$t(motionPlaying ? 'Show still photo' : 'Play Live Photo')" @click.stop="toggleMotion">
+                <Icon name="livePhoto" :size="22" />
+              </button>
               <button
                 class="lb-btn mobile-only"
                 type="button"
@@ -186,7 +225,7 @@ onBeforeUnmount(() => {
                 v-if="editable"
                 class="lb-btn"
                 type="button"
-                :aria-label="$t('Edit photo details')"
+                :aria-label="$t(current.is_video ? 'Edit video' : 'Edit photo details')"
                 @click.stop="emit('edit', current)"
               >
                 <Icon name="edit" :size="18" />
@@ -217,7 +256,7 @@ onBeforeUnmount(() => {
             >
               <Transition :name="`photo-slide-${slideDirection}`" @after-enter="sliding = false" @enter-cancelled="sliding = false">
                 <div :key="current.id" class="lightbox__slide">
-              <span v-if="imageLoading && !imageFailed" class="lightbox__loader">
+              <span v-if="imageLoading && !imageFailed && !motionPlaying && !current.is_video" class="lightbox__loader">
                 <span class="spinner spinner--lg"></span>
               </span>
               <div v-if="imageFailed" class="lightbox__error">
@@ -227,7 +266,10 @@ onBeforeUnmount(() => {
                   {{ $t('Open original') }}
                 </a>
               </div>
-              <img
+              <video v-if="current.is_video || motionPlaying" ref="motionPlayer" :data-photo-id="current.id" :src="mediaUrl(current.id, current.is_video ? 'video' : 'motion')"
+                :poster="mediaUrl(current.id, 'display')" :aria-label="$t(current.is_video ? 'Video' : 'Live Photo')" controls playsinline preload="metadata"
+                @ended="stopMotion" @error="onVideoError" @playing="motionError = ''" />
+              <img v-else
                 :data-photo-id="current.id"
                 v-show="!imageFailed"
                 :src="mediaUrl(current.id, 'display')"
@@ -252,6 +294,9 @@ onBeforeUnmount(() => {
           </div>
 
           <footer class="lightbox__foot">
+            <span v-if="current.is_video" class="lb-chip"><Icon name="video" :size="14" /> {{ $t('Video') }} · {{ formatDuration(current.duration_seconds) }}</span>
+            <span v-if="current.is_live_photo" class="lb-chip"><Icon name="livePhoto" :size="14" /> {{ $t('Live Photo') }}</span>
+            <span v-if="motionError" class="lb-chip" role="alert">{{ $t(motionError) }}</span>
             <span v-if="current.category_name" class="lb-chip">
               <Icon name="folder" :size="13" /> {{ current.category_name }}
             </span>
@@ -262,19 +307,20 @@ onBeforeUnmount(() => {
 
         <aside ref="panel" class="lightbox__panel" :class="{ 'is-open': detailsOpen }" tabindex="-1" @click.stop>
           <div class="panel-mobile-head mobile-only">
-            <strong>{{ $t('Photo details') }}</strong>
+            <strong>{{ $t(current.is_video ? 'Video details' : 'Photo details') }}</strong>
             <button class="icon-btn icon-btn--small" type="button" :aria-label="$t('Close details')" @click="detailsOpen = false">
               <Icon name="close" :size="16" />
             </button>
           </div>
 
-          <span class="eyebrow eyebrow--blue">{{ $t('Photo details') }}</span>
+          <span class="eyebrow eyebrow--blue">{{ $t(current.is_video ? 'Video details' : 'Photo details') }}</span>
           <h2>{{ label }}</h2>
 
           <p v-if="current.description" class="lightbox__desc">{{ current.description }}</p>
           <p v-else class="lightbox__desc lightbox__desc--muted">{{ $t('No description added yet.') }}</p>
 
           <dl class="lightbox__facts">
+            <div v-if="current.is_video"><dt>{{ $t('Duration') }}</dt><dd>{{ formatDuration(current.duration_seconds) }}</dd></div>
             <div>
               <dt>{{ $t('Category') }}</dt>
               <dd>{{ current.category_name || $t('Uncategorized') }}</dd>
@@ -303,19 +349,22 @@ onBeforeUnmount(() => {
               <dt>{{ $t('File name') }}</dt>
               <dd class="mono">{{ current.original_name }}</dd>
             </div>
-            <div class="span-2">
+            <div v-if="!current.is_video" class="span-2">
               <dt>{{ $t('Location (GPS)') }}</dt>
               <dd><PhotoLocation :photo="current" /></dd>
             </div>
           </dl>
 
-          <PhotoCameraInfo :photo="current" />
+          <PhotoCameraInfo v-if="!current.is_video" :photo="current" />
 
           <div v-if="tags.length" class="lightbox__tags">
             <span v-for="tag in tags" :key="tag" class="badge badge--muted">#{{ tag }}</span>
           </div>
 
           <div class="lightbox__actions">
+            <a v-if="current.is_live_photo" class="btn btn--sm" :href="mediaUrl(current.id, 'motion-original')" :download="current.motion_original_name">
+              <Icon name="download" :size="16" /> {{ $t('Download Live Photo video') }}
+            </a>
             <a
               class="btn btn--sm"
               :href="mediaUrl(current.id, 'original')"
@@ -487,6 +536,8 @@ onBeforeUnmount(() => {
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
   user-select: none;
 }
+
+.lightbox__image video { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
 
 .lightbox__loader {
   position: absolute;
@@ -748,7 +799,8 @@ onBeforeUnmount(() => {
     right: 10px;
   }
 
-  .lightbox__image img {
+  .lightbox__image img,
+  .lightbox__image video {
     max-height: calc(100dvh - 210px);
   }
 

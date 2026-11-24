@@ -21,7 +21,7 @@ This change does not provision HTTPS certificates or a public domain.
   or the browser menu's **Install app / Add to Home screen** option.
 - **iPhone / iPad:** Open the HTTPS site in Safari. Choose **Share → Add to Home
   Screen → Add**. Leave **Open as Web App** enabled if that option is shown.
-- Launch **Memphis** from the Home Screen. It opens in standalone mode and uses
+- Launch **MeMenTos** from the Home Screen. It opens in standalone mode and uses
   the same server, role permissions and login as the website.
 
 The in-app offer is hidden in standalone mode. Browser install eligibility and

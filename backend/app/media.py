@@ -10,12 +10,14 @@ from datetime import datetime
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageOps, UnidentifiedImageError
+from pillow_heif import register_heif_opener
 
 from .config import settings
 
 Image.MAX_IMAGE_PIXELS = 80_000_000
+register_heif_opener()
 
-ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF"}
+ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF", "HEIF"}
 EXT_BY_FORMAT = {
     "JPEG": ".jpg",
     "PNG": ".png",
@@ -23,6 +25,7 @@ EXT_BY_FORMAT = {
     "GIF": ".gif",
     "BMP": ".bmp",
     "TIFF": ".tif",
+    "HEIF": ".heic",
 }
 MIME_BY_FORMAT = {
     "JPEG": "image/jpeg",
@@ -31,6 +34,7 @@ MIME_BY_FORMAT = {
     "GIF": "image/gif",
     "BMP": "image/bmp",
     "TIFF": "image/tiff",
+    "HEIF": "image/heic",
 }
 THUMB_SIZE = (640, 640)
 DISPLAY_SIZE = (1920, 1920)
@@ -191,15 +195,18 @@ def store_image(data: bytes, album_id: int, original_name: str) -> dict:
     for path in (original_path, display_path, thumb_path):
         path.parent.mkdir(parents=True, exist_ok=True)
 
-    original_path.write_bytes(data)
-
-    display = _flatten(image)
-    display.thumbnail(DISPLAY_SIZE, Image.Resampling.LANCZOS)
-    display.save(display_path, "JPEG", quality=86, optimize=True, progressive=True)
-
-    thumb = _flatten(image)
-    thumb.thumbnail(THUMB_SIZE, Image.Resampling.LANCZOS)
-    thumb.save(thumb_path, "JPEG", quality=82, optimize=True, progressive=True)
+    try:
+        original_path.write_bytes(data)
+        display = _flatten(image)
+        display.thumbnail(DISPLAY_SIZE, Image.Resampling.LANCZOS)
+        display.save(display_path, "JPEG", quality=86, optimize=True, progressive=True)
+        thumb = _flatten(image)
+        thumb.thumbnail(THUMB_SIZE, Image.Resampling.LANCZOS)
+        thumb.save(thumb_path, "JPEG", quality=82, optimize=True, progressive=True)
+    except (OSError, ValueError) as error:
+        for path in (original_path, display_path, thumb_path):
+            path.unlink(missing_ok=True)
+        raise ImageError("The image could not be processed.") from error
 
     return {
         "storage_key": original_key,
@@ -218,7 +225,10 @@ def store_image(data: bytes, album_id: int, original_name: str) -> dict:
 
 
 def delete_photo_files(photo) -> None:
-    for key in (photo.storage_key, photo.display_key, photo.thumb_key):
+    for key in (photo.storage_key, photo.display_key, photo.thumb_key,
+                getattr(photo, "motion_storage_key", None), getattr(photo, "motion_display_key", None)):
+        if not key:
+            continue
         try:
             path = absolute_media_path(key)
             if path.is_file():

@@ -40,6 +40,12 @@ const routes = [
     meta: { title: 'Account' },
   },
   {
+    path: '/imports/piwigo',
+    name: 'piwigo-import',
+    component: () => import('./views/PiwigoImportView.vue'),
+    meta: { admin: true, title: 'Piwigo import' },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('./views/NotFoundView.vue'),
@@ -101,8 +107,8 @@ router.beforeEach(async (to) => {
 
 function updateTitle(to) {
   document.title = to.meta.title
-    ? `${t(to.meta.title)} · Memphis ${t('Photo Album')}`
-    : `Memphis ${t('Photo Album')}`
+    ? `${t(to.meta.title)} · MeMenTos`
+    : 'MeMenTos'
 }
 router.afterEach(updateTitle)
 watch(locale, () => updateTitle(router.currentRoute.value))

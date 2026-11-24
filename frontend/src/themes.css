@@ -1,0 +1,221 @@
+/* Device-local style packs. The original Memphis style stays unchanged.
+   Never filter or recolor the user's photos, video, or map imagery. */
+
+html[data-theme="basic-web"] {
+  --ink: #202630; --ink-soft: #505b6b; --cream: #f5f6f8; --paper: #fff;
+  --pink: #2256a0; --pink-soft: #e8effa; --yellow: #e5edf9; --yellow-soft: #edf2fa;
+  --green: #d9eee5; --green-soft: #e8f4ed; --blue: #2256a0; --blue-soft: #e8effa;
+  --purple: #594b83; --purple-soft: #efedf6; --orange: #e8d9bf; --orange-soft: #f6efe2; --danger: #b42333;
+  --font-display: Arial, Helvetica, sans-serif; --font-body: Arial, Helvetica, sans-serif;
+  --theme-border: #ced4de; --theme-line: 1px; --theme-radius: 5px; --theme-control-radius: 4px;
+  --theme-shadow: none; --theme-accent: #2256a0; --theme-accent-ink: #fff;
+  --theme-input: #fff; --theme-chip: #edf2fa; --theme-nav: #fff; --theme-hero: #e5edf9; --theme-hero-ink: #202630;
+  --theme-backdrop: none;
+}
+
+html[data-theme="aurora"] {
+  --ink: #edf4ff; --ink-soft: #bccce0; --cream: #0b1425; --paper: rgba(22, 34, 56, 0.95);
+  --pink: #7139ba; --pink-soft: #30254d; --yellow: #164843; --yellow-soft: #193c3b;
+  --green: #18564b; --green-soft: #153b35; --blue: #b0bfff; --blue-soft: #263456;
+  --purple: #813bc1; --purple-soft: #36244e; --orange: #815135; --orange-soft: #3e302b; --danger: #ac304f;
+  --font-display: 'Space Grotesk', 'Segoe UI', sans-serif; --font-body: 'Space Grotesk', 'Segoe UI', sans-serif;
+  --theme-border: #405174; --theme-line: 1px; --theme-radius: 22px; --theme-control-radius: 14px;
+  --theme-shadow: 0 12px 36px rgba(0, 0, 0, 0.25), 0 0 22px rgba(125, 93, 230, 0.1);
+  --theme-accent: #7139ba; --theme-accent-ink: #fff; --theme-input: #12213a; --theme-chip: #243c53;
+  --theme-nav: rgba(13, 23, 41, 0.95); --theme-hero: linear-gradient(145deg, #26316a, #154c49); --theme-hero-ink: #edf4ff;
+  --theme-backdrop: radial-gradient(ellipse at 8% 12%, rgba(48, 165, 143, 0.27), transparent 48%), radial-gradient(ellipse at 94% 35%, rgba(139, 72, 231, 0.29), transparent 50%);
+}
+
+html[data-theme="acanthus"] {
+  --ink: #273c2d; --ink-soft: #54634e; --cream: #f3efe2; --paper: #fffdf4;
+  --pink: #665537; --pink-soft: #eee4d0; --yellow: #eee3bd; --yellow-soft: #f5edd5;
+  --green: #d4e0c4; --green-soft: #e7eddb; --blue: #375b49; --blue-soft: #e3eadd;
+  --purple: #6c4d62; --purple-soft: #eee2e7; --orange: #ad8858; --orange-soft: #efe3d2; --danger: #963e38;
+  --font-display: Georgia, 'Times New Roman', serif; --font-body: Georgia, 'Times New Roman', serif;
+  --theme-border: #8d9876; --theme-line: 3px; --theme-radius: 4px 20px 4px 20px; --theme-control-radius: 5px;
+  --theme-shadow: 0 7px 18px rgba(72, 68, 41, 0.12); --theme-accent: #375b49; --theme-accent-ink: #fffdf4;
+  --theme-input: #fffef8; --theme-chip: #eee9d6; --theme-nav: #f9f6e9; --theme-hero: #dce4cf; --theme-hero-ink: #273c2d;
+  --theme-backdrop: radial-gradient(ellipse at top right, rgba(127, 150, 102, 0.2), transparent 60%);
+}
+
+html[data-theme="conceptual-sketch"] {
+  --ink: #28303a; --ink-soft: #565f68; --cream: #f6f4eb; --paper: #fffef8;
+  --pink: #385b7c; --pink-soft: #e6edf1; --yellow: #ece9d5; --yellow-soft: #f2eedf;
+  --green: #dce5d9; --green-soft: #eaf0e6; --blue: #28577d; --blue-soft: #e0e9f0;
+  --purple: #686078; --purple-soft: #ebe7ef; --orange: #a28e6d; --orange-soft: #efe8dc; --danger: #9f4343;
+  --font-display: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive; --font-body: 'Courier New', monospace;
+  --theme-border: #59616a; --theme-line: 1.5px; --theme-radius: 3px 13px 5px 11px; --theme-control-radius: 3px 8px 4px 7px;
+  --theme-shadow: 3px 4px 0 rgba(74, 82, 89, 0.15); --theme-accent: #385b7c; --theme-accent-ink: #fff;
+  --theme-input: #fffef8; --theme-chip: #eeece2; --theme-nav: #f6f4eb; --theme-hero: #eeece2; --theme-hero-ink: #28303a;
+  --theme-backdrop: repeating-linear-gradient(0deg, transparent 0 23px, rgba(82, 122, 154, 0.11) 23px 24px), repeating-linear-gradient(90deg, transparent 0 23px, rgba(82, 122, 154, 0.08) 23px 24px);
+}
+
+html[data-theme="y2k"] {
+  --ink: #252a55; --ink-soft: #575c80; --cream: #e8eaff; --paper: #fafaff;
+  --pink: #87369e; --pink-soft: #f3ddfb; --yellow: #e1f6a8; --yellow-soft: #f0f8db;
+  --green: #b1ebd8; --green-soft: #dff8ee; --blue: #4245b8; --blue-soft: #e1e3ff;
+  --purple: #7f3fb2; --purple-soft: #eee1ff; --orange: #e6b8f3; --orange-soft: #f7e7fb; --danger: #b12e63;
+  --font-display: 'Trebuchet MS', 'Arial Rounded MT Bold', sans-serif; --font-body: 'Trebuchet MS', Verdana, sans-serif;
+  --theme-border: #8a91c7; --theme-line: 2px; --theme-radius: 24px; --theme-control-radius: 999px;
+  --theme-shadow: inset 0 1px 0 #fff, 0 5px 20px rgba(104, 77, 185, 0.2);
+  --theme-accent: #4943bd; --theme-accent-ink: #fff; --theme-input: #fff; --theme-chip: #e8e4ff;
+  --theme-nav: linear-gradient(180deg, #fff, #e0e3fc); --theme-hero: linear-gradient(130deg, #c8eaf3, #e5d2fa, #e6fac3); --theme-hero-ink: #252a55;
+  --theme-backdrop: radial-gradient(ellipse at top left, #d1f5f1, transparent 55%), linear-gradient(130deg, #e8eaff, #f5e3fa);
+}
+
+html[data-theme="tenebrism"] {
+  --ink: #f1e5cf; --ink-soft: #c1ae92; --cream: #100d09; --paper: #211a13;
+  --pink: #813a2e; --pink-soft: #3e251f; --yellow: #523d20; --yellow-soft: #382b19;
+  --green: #36462a; --green-soft: #26321f; --blue: #dfbc79; --blue-soft: #3e3020;
+  --purple: #714854; --purple-soft: #38242b; --orange: #b87c41; --orange-soft: #402a1c; --danger: #a33b30;
+  --font-display: Georgia, 'Times New Roman', serif; --font-body: Georgia, 'Times New Roman', serif;
+  --theme-border: #705636; --theme-line: 1px; --theme-radius: 5px; --theme-control-radius: 4px;
+  --theme-shadow: 0 14px 36px rgba(0, 0, 0, 0.5); --theme-accent: #875521; --theme-accent-ink: #fff8e9;
+  --theme-input: #18130e; --theme-chip: #3b2d1c; --theme-nav: #17110d; --theme-hero: linear-gradient(135deg, #49321c, #120e0b); --theme-hero-ink: #f1e5cf;
+  --theme-backdrop: radial-gradient(ellipse at 90% 0, rgba(161, 106, 45, 0.25), transparent 55%);
+}
+
+/* Shared surface/control contract, including teleported dialogs. */
+html[data-theme]:not([data-theme="memphis"]) body { background-color: var(--cream); background-image: var(--theme-backdrop); }
+html[data-theme]:not([data-theme="memphis"]) .shell-bg,
+html[data-theme]:not([data-theme="memphis"]) .banner-shape { display: none; }
+html[data-theme]:not([data-theme="memphis"]) .topbar { background: var(--theme-nav); border-bottom: var(--theme-line) solid var(--theme-border); }
+html[data-theme]:not([data-theme="memphis"]) .shell-footer { border-top: var(--theme-line) solid var(--theme-border); }
+
+html[data-theme]:not([data-theme="memphis"]) .panel,
+html[data-theme]:not([data-theme="memphis"]) .stat,
+html[data-theme]:not([data-theme="memphis"]) .notfound,
+html[data-theme]:not([data-theme="memphis"]) .modal,
+html[data-theme]:not([data-theme="memphis"]) .album-banner,
+html[data-theme]:not([data-theme="memphis"]) .album-card,
+html[data-theme]:not([data-theme="memphis"]) .album-create,
+html[data-theme]:not([data-theme="memphis"]) .photo-card,
+html[data-theme]:not([data-theme="memphis"]) .category-card,
+html[data-theme]:not([data-theme="memphis"]) .category-up,
+html[data-theme]:not([data-theme="memphis"]) .login-card,
+html[data-theme]:not([data-theme="memphis"]) .user-table,
+html[data-theme]:not([data-theme="memphis"]) .user-dropdown,
+html[data-theme]:not([data-theme="memphis"]) .mobile-drawer__panel,
+html[data-theme]:not([data-theme="memphis"]) .toast,
+html[data-theme]:not([data-theme="memphis"]) .pwa-status,
+html[data-theme]:not([data-theme="memphis"]) .skeleton-card {
+  background: var(--paper); border: var(--theme-line) solid var(--theme-border);
+  border-radius: var(--theme-radius); box-shadow: var(--theme-shadow);
+}
+
+html[data-theme]:not([data-theme="memphis"]) .btn,
+html[data-theme]:not([data-theme="memphis"]) .icon-btn,
+html[data-theme]:not([data-theme="memphis"]) .photo-tool,
+html[data-theme]:not([data-theme="memphis"]) .user-chip,
+html[data-theme]:not([data-theme="memphis"]) .topnav__link,
+html[data-theme]:not([data-theme="memphis"]) .mobile-nav__link,
+html[data-theme]:not([data-theme="memphis"]) .input,
+html[data-theme]:not([data-theme="memphis"]) .select,
+html[data-theme]:not([data-theme="memphis"]) .textarea,
+html[data-theme]:not([data-theme="memphis"]) .theme-switcher select,
+html[data-theme]:not([data-theme="memphis"]) .language-switcher select {
+  border-width: var(--theme-line); border-color: var(--theme-border);
+  border-radius: var(--theme-control-radius); box-shadow: none;
+}
+
+html[data-theme]:not([data-theme="memphis"]) .input,
+html[data-theme]:not([data-theme="memphis"]) .select,
+html[data-theme]:not([data-theme="memphis"]) .textarea,
+html[data-theme]:not([data-theme="memphis"]) select option { background-color: var(--theme-input); color: var(--ink); }
+html[data-theme]:not([data-theme="memphis"]) input::placeholder,
+html[data-theme]:not([data-theme="memphis"]) textarea::placeholder { color: var(--ink-soft); }
+html[data-theme]:not([data-theme="memphis"]) .select { appearance: auto; background-image: none; }
+
+html[data-theme]:not([data-theme="memphis"]) .btn--primary,
+html[data-theme]:not([data-theme="memphis"]) .btn--blue,
+html[data-theme]:not([data-theme="memphis"]) .btn--purple { background: var(--theme-accent); color: var(--theme-accent-ink); }
+html[data-theme]:not([data-theme="memphis"]) .btn--ghost { border-color: transparent; }
+html[data-theme]:not([data-theme="memphis"]) .btn--ghost:hover { background: var(--theme-chip); border-color: var(--theme-border); }
+html[data-theme]:not([data-theme="memphis"]) .topnav__link.is-active,
+html[data-theme]:not([data-theme="memphis"]) .mobile-nav__link.is-active { background: var(--theme-chip); box-shadow: none; border-color: var(--theme-border); }
+html[data-theme]:not([data-theme="memphis"]) .btn:hover,
+html[data-theme]:not([data-theme="memphis"]) .icon-btn:hover,
+html[data-theme]:not([data-theme="memphis"]) .user-chip:hover,
+html[data-theme]:not([data-theme="memphis"]) .photo-card:hover,
+html[data-theme]:not([data-theme="memphis"]) .category-card:hover,
+html[data-theme]:not([data-theme="memphis"]) .album-card:hover { transform: none; box-shadow: var(--theme-shadow); }
+html[data-theme]:not([data-theme="memphis"]) .album-create:hover { transform: none; box-shadow: var(--theme-shadow); }
+
+html[data-theme]:not([data-theme="memphis"]) .badge,
+html[data-theme]:not([data-theme="memphis"]) .eyebrow,
+html[data-theme]:not([data-theme="memphis"]) .role-pill,
+html[data-theme]:not([data-theme="memphis"]) .photo-card__date,
+html[data-theme]:not([data-theme="memphis"]) .photo-card__category,
+html[data-theme]:not([data-theme="memphis"]) .photo-card__live {
+  color: var(--ink); background: var(--theme-chip); border-color: var(--theme-border); border-width: var(--theme-line);
+}
+html[data-theme]:not([data-theme="memphis"]) .avatar,
+html[data-theme]:not([data-theme="memphis"]) .notification-badge { background: var(--theme-accent); color: var(--theme-accent-ink); border-color: var(--theme-border); }
+html[data-theme]:not([data-theme="memphis"]) .category-card__frame,
+html[data-theme]:not([data-theme="memphis"]) .category-up__frame { background: var(--theme-chip); border-color: var(--theme-border); }
+html[data-theme]:not([data-theme="memphis"]) .user-dropdown__item--danger { color: var(--ink); border-top-color: var(--theme-border); }
+html[data-theme]:not([data-theme="memphis"]) .modal__header,
+html[data-theme]:not([data-theme="memphis"]) .modal__footer,
+html[data-theme]:not([data-theme="memphis"]) .user-dropdown__meta { border-color: var(--theme-border); border-width: var(--theme-line); }
+html[data-theme]:not([data-theme="memphis"]) .notification-list button { border-color: var(--theme-border); border-radius: var(--theme-control-radius); }
+html[data-theme]:not([data-theme="memphis"]) .notification-list button.unread { box-shadow: var(--theme-shadow); }
+html[data-theme]:not([data-theme="memphis"]) .empty { background: var(--paper); border-color: var(--theme-border); }
+html[data-theme]:not([data-theme="memphis"]) .alert { background: var(--theme-chip); color: var(--ink); border-color: var(--theme-border); }
+html[data-theme]:not([data-theme="memphis"]) .stat .stat__icon,
+html[data-theme]:not([data-theme="memphis"]) .account-form__icon { background: var(--theme-accent); color: var(--theme-accent-ink); border-color: var(--theme-border); }
+html[data-theme]:not([data-theme="memphis"]) .skeleton { background-image: linear-gradient(90deg, var(--paper) 25%, var(--theme-chip) 50%, var(--paper) 75%); }
+
+html[data-theme]:not([data-theme="memphis"]) .login { background-color: var(--cream); background-image: var(--theme-backdrop); }
+html[data-theme]:not([data-theme="memphis"]) .login-panel { background-image: none; }
+html[data-theme]:not([data-theme="memphis"]) .login-art { background: var(--theme-hero); color: var(--theme-hero-ink); border-color: var(--theme-border); }
+html[data-theme]:not([data-theme="memphis"]) .login-art::before { display: none; }
+html[data-theme]:not([data-theme="memphis"]) .art-copy h1 { text-shadow: none; }
+html[data-theme]:not([data-theme="memphis"]) .art-copy p { color: var(--theme-hero-ink); }
+html[data-theme]:not([data-theme="memphis"]) .art-chip { color: var(--ink); background: var(--theme-chip); border-color: var(--theme-border); }
+
+/* Individual style details: more than a palette change. */
+html[data-theme="basic-web"] .art-collage,
+html[data-theme="basic-web"] .art-sticker { display: none; }
+html[data-theme="basic-web"] .page-title,
+html[data-theme="basic-web"] h2 { font-weight: 600; letter-spacing: normal; }
+html[data-theme="basic-web"] .eyebrow { background: transparent; border: none; padding-left: 0; }
+
+html[data-theme="aurora"] .page-title { color: #c7e9ee; letter-spacing: -0.04em; }
+html[data-theme="aurora"] .panel,
+html[data-theme="aurora"] .modal,
+html[data-theme="aurora"] .topbar { backdrop-filter: blur(14px); }
+html[data-theme="aurora"] .category-card__frame { background: linear-gradient(135deg, #23365c, #214d49); }
+
+html[data-theme="acanthus"] .panel,
+html[data-theme="acanthus"] .album-banner,
+html[data-theme="acanthus"] .modal,
+html[data-theme="acanthus"] .album-card { border-style: double; }
+html[data-theme="acanthus"] .page-title { font-variant: small-caps; letter-spacing: 0.03em; }
+html[data-theme="acanthus"] .shell-bg { display: block; }
+html[data-theme="acanthus"] .bg-dots,
+html[data-theme="acanthus"] .bg-shape--triangle,
+html[data-theme="acanthus"] .bg-shape--zigzag { display: none; }
+html[data-theme="acanthus"] .bg-shape--circle { width: 320px; height: 420px; border: 8px double #486b46; border-radius: 0 100% 0 100%; background: #91a276; opacity: 0.1; transform: rotate(35deg); }
+
+html[data-theme="conceptual-sketch"] .page-title { letter-spacing: 0.025em; }
+html[data-theme="conceptual-sketch"] .panel,
+html[data-theme="conceptual-sketch"] .modal,
+html[data-theme="conceptual-sketch"] .category-card { border-style: dashed; }
+html[data-theme="conceptual-sketch"] .category-card__frame { background-image: repeating-linear-gradient(135deg, transparent 0 9px, #d6dce0 9px 10px); }
+
+html[data-theme="y2k"] .panel,
+html[data-theme="y2k"] .modal,
+html[data-theme="y2k"] .album-banner,
+html[data-theme="y2k"] .user-dropdown { background: linear-gradient(145deg, #fff, #f1edff 72%, #e6f7f5); }
+html[data-theme="y2k"] .btn { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 3px 0 #8a91c7; }
+html[data-theme="y2k"] .page-title { letter-spacing: 0.035em; text-shadow: 2px 2px 0 #fff; }
+html[data-theme="y2k"] .category-card__frame { background: linear-gradient(140deg, #d2f7f4, #dfd5fc, #f2cfea); }
+
+html[data-theme="tenebrism"] .page-title { color: #f4d9a4; text-shadow: 0 3px 20px rgba(191, 132, 52, 0.2); }
+html[data-theme="tenebrism"] .album-banner { background: radial-gradient(ellipse at top right, #42301c, #211a13 70%); }
+html[data-theme="tenebrism"] .art-collage { opacity: 0.45; }
+html[data-theme="tenebrism"] .category-card__frame { background: radial-gradient(ellipse at top, #5e4120, #251b12); color: #f4d9a4; }
+
+@media (max-width: 640px) {
+  html[data-theme]:not([data-theme="memphis"]) .user-row { background: var(--paper); border-color: var(--theme-border); border-radius: var(--theme-radius); box-shadow: var(--theme-shadow); }
+}

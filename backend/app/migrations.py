@@ -9,6 +9,8 @@ def upgrade_schema(engine: Engine) -> None:
         for name, sql_type in {
             "latitude": "DOUBLE", "longitude": "DOUBLE", "iso": "INTEGER",
             "exposure_time": "DOUBLE", "aperture": "DOUBLE", "lens": "VARCHAR(255)",
+            "motion_storage_key": "VARCHAR(255)", "motion_display_key": "VARCHAR(255)", "motion_original_name": "VARCHAR(255)",
+            "duration_seconds": "DOUBLE",
         }.items():
             if name not in columns:
                 connection.execute(text(f"ALTER TABLE photos ADD COLUMN IF NOT EXISTS {name} {sql_type} NULL"))

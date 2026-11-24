@@ -8,6 +8,7 @@ import Icon from './Icon.vue'
 import SearchModal from './SearchModal.vue'
 import NotificationCenter from './NotificationCenter.vue'
 import LanguageSwitcher from './LanguageSwitcher.vue'
+import ThemeSwitcher from './ThemeSwitcher.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -84,10 +85,10 @@ onBeforeUnmount(() => {
 
     <header class="topbar">
       <div class="topbar__inner">
-        <RouterLink :to="homeLink" class="brand" :aria-label="$t('Memphis Photo Album home')" @click="closeMenus">
+        <RouterLink :to="homeLink" class="brand" :aria-label="$t('MeMenTos home')" @click="closeMenus">
           <BrandMark :size="42" />
           <span class="brand__text">
-            <strong>Memphis</strong>
+            <strong>MeMenTos</strong>
             <small>{{ $t('photo album') }}</small>
           </span>
         </RouterLink>
@@ -134,8 +135,12 @@ onBeforeUnmount(() => {
                   </span>
                 </div>
                 <div class="user-dropdown__language"><LanguageSwitcher /></div>
+                <div class="user-dropdown__language"><ThemeSwitcher /></div>
                 <RouterLink :to="{ name: 'account' }" class="user-dropdown__item" @click="closeMenus">
                   <Icon name="account" :size="18" /> {{ $t('Account settings') }}
+                </RouterLink>
+                <RouterLink v-if="auth.isAdmin" :to="{ name: 'piwigo-import' }" class="user-dropdown__item" @click="closeMenus">
+                  <Icon name="download" :size="18" /> {{ $t('Import from Piwigo') }}
                 </RouterLink>
                 <button class="user-dropdown__item" type="button" @click="openSearch">
                   <Icon name="search" :size="18" /> {{ $t('Search') }}
@@ -166,7 +171,7 @@ onBeforeUnmount(() => {
 
     <footer class="shell-footer">
       <div class="shell-footer__inner">
-        <span><strong>Memphis {{ $t('Photo Album') }}</strong> {{ $t('· bold shapes, happy photos') }}</span>
+        <span><strong>MeMenTos</strong> {{ $t('· bold shapes, happy photos') }}</span>
         <LanguageSwitcher />
         <span class="shell-footer__roles">{{ $t('Admin · Member · Viewer') }}</span>
       </div>
@@ -179,7 +184,7 @@ onBeforeUnmount(() => {
             <div class="mobile-drawer__top">
               <div class="brand">
                 <BrandMark :size="40" />
-                <span class="brand__text"><strong>Memphis</strong><small>{{ $t('photo album') }}</small></span>
+                <span class="brand__text"><strong>MeMenTos</strong><small>{{ $t('photo album') }}</small></span>
               </div>
               <button class="icon-btn" type="button" :aria-label="$t('Close menu')" @click="mobileMenu = false">
                 <Icon name="close" :size="22" />
@@ -195,6 +200,7 @@ onBeforeUnmount(() => {
             </div>
 
             <LanguageSwitcher />
+            <ThemeSwitcher />
             <nav class="mobile-nav" :aria-label="$t('Mobile navigation')">
               <RouterLink
                 v-for="item in navItems"
@@ -211,6 +217,9 @@ onBeforeUnmount(() => {
               <button class="mobile-nav__link nav-search" type="button" @click="openSearch">
                 <Icon name="search" :size="22" /><span>{{ $t('Search') }}</span><Icon name="chevronRight" :size="18" />
               </button>
+              <RouterLink v-if="auth.isAdmin" :to="{ name: 'piwigo-import' }" class="mobile-nav__link" @click="closeMenus">
+                <Icon name="download" :size="22" /><span>{{ $t('Import from Piwigo') }}</span><Icon name="chevronRight" :size="18" />
+              </RouterLink>
             </nav>
 
             <button class="btn btn--danger btn--block" type="button" @click="signOut">
@@ -443,11 +452,13 @@ onBeforeUnmount(() => {
   right: 0;
   top: calc(100% + 10px);
   width: 240px;
+  max-height: calc(100vh - 90px);
+  max-height: calc(100dvh - 90px);
   background: var(--paper);
   border: 2.5px solid var(--ink);
   border-radius: 16px;
   box-shadow: 5px 5px 0 var(--ink);
-  overflow: hidden;
+  overflow-y: auto;
   z-index: 50;
 }
 

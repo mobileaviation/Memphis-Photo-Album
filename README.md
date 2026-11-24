@@ -1,4 +1,4 @@
-# Memphis Photo Album
+# MeMenTos
 
 A responsive photo album manager with a Memphis-inspired interface, built with
 Vue 3, Vite, FastAPI, SQLAlchemy and MariaDB.
@@ -14,6 +14,11 @@ Vue 3, Vite, FastAPI, SQLAlchemy and MariaDB.
 - Installable PWA, an in-app notification inbox and optional Web Push alerts.
 
 ## Local setup (PowerShell)
+
+The supplied logo is kept unchanged at `frontend/public/branding/logo.png`.
+Regenerate the cropped interface logo, favicons and mobile installation icons with
+`python frontend/scripts/generate_icons.py`. Generated sizes use the same artwork;
+the maskable Android version includes additional safe-area padding.
 
 Requirements: Python 3.12+, Node.js 20.19+ or 22.12+, and MariaDB.
 
@@ -107,11 +112,94 @@ From `frontend/`:
 node scripts/test-i18n.mjs
 node scripts/test-mobile-startup.mjs
 node scripts/test-push-worker.mjs
+node scripts/test-live-photos.mjs
+node scripts/test-videos.mjs
+node scripts/test-themes.mjs
+node scripts/test-mobile-upload.mjs
+node scripts/test-piwigo.mjs
 npm run build
 ```
 
+From the repository root, run `python frontend/scripts/test_branding.py` to check
+the logo assets and generated app branding after building.
+
 `python backend/backfill_camera.py` fills missing camera metadata from existing
 originals without overwriting known values.
+
+## iPhone Live Photos and HEIC
+
+HEIC/HEIF still images are accepted and converted to JPEG previews while keeping
+the original file and available EXIF metadata.
+
+For an animated **Apple Live Photo**, export the unmodified original and upload
+both components together, for example `IMG_1234.HEIC` (or `.JPG`) and
+`IMG_1234.MOV`. Pairing uses matching filenames without extensions, ignoring case;
+select just one still and one video per name. MP4 sidecars with matching names are
+also accepted. Videos without a matching still are imported as standalone videos.
+Turn off **Combine matching HEIC/JPEG and MOV/MP4 files as Live Photos** in the
+upload dialog to import matching files separately. Ambiguous pairs are rejected
+rather than guessed. ZIP exports must be extracted first.
+
+The iPhone/Safari photo picker may provide only a still image. The web app cannot
+retrieve motion that the picker does not expose; use exported files (for example
+via Files/iCloud or a computer) when necessary.
+
+Live Photos appear as one photo with a **Live Photo** badge. Open the photo and tap
+**Play Live Photo** to play its motion inline, including audio when present. The
+original still and original video can be downloaded separately. Motion media uses
+the same authenticated, album-scoped permissions as the still image.
+
+Install **FFmpeg and FFprobe** on the server and add both executables to `PATH`, or
+set `FFMPEG_PATH` and `FFPROBE_PATH` in `backend/.env`. No external conversion
+service is used. The server generates an H.264/AAC MP4 for browser compatibility;
+the original MOV/MP4 is preserved. Videos must be at most 15 seconds long, with up
+to 30 MB per file and 60 files per upload (a Live Photo pair counts as two files).
+If validation/conversion fails, that pair is not imported. Ordinary still-image
+uploads continue to work without FFmpeg.
+
+## Standalone videos
+
+On phones and tablets, the album's upload button opens the native media picker
+directly. Selecting files starts uploading automatically into the category that
+was selected when the picker opened (or the album root/Uncategorized). A progress
+window shows previews, transfer/processing status and the newly added thumbnails;
+tap **Done** after completion. Canceling the native picker does not start an upload.
+Desktop uploads retain the selection/options dialog and explicit upload action.
+
+Upload MP4, MOV, M4V, WEBM, MKV or AVI files using the same upload dialog. Each
+video becomes its own album item with a thumbnail, duration and video badge. Open
+it to play, pause, seek or enter fullscreen with the browser's video controls.
+Playback does not start automatically. The original file remains downloadable.
+
+FFmpeg and FFprobe are required, as for Live Photos. Supported input containers
+are validated and converted to browser-compatible H.264/AAC MP4; JPEG previews
+are generated for grids and search. Album permissions protect the original,
+playback rendition and previews. Video uploads also generate upload notifications,
+and notification links open the first uploaded item, whether photo or video.
+
+The defaults are **200 MB per standalone video** and **10 minutes duration**;
+configure `MAX_VIDEO_UPLOAD_MB` and `MAX_VIDEO_DURATION_SECONDS` on the backend to
+change these server limits. The upload dialog displays the default limits. Still
+images and Live Photo components retain the 30 MB limit. Video processing may take
+time after file transfer reaches 100%; keep the upload dialog open until finished.
+
+## Piwigo import
+
+Administrators can import Piwigo categories through **Import from Piwigo** on the
+Albums page or account menu. See [PIWIGO.md](PIWIGO.md) for source access, category
+selection, progress/retries, metadata and privacy/network configuration.
+
+## Appearance styles
+
+Open the **account button → Style** to choose Memphis (the original design),
+Basic web, Aurora, Acanthus, Conceptual Sketch, Y2K or Tenebrism. The selector is
+also available in the mobile menu and on the sign-in page. Styles change the
+interface only, not your actual photos or videos.
+
+The choice is remembered in that browser/device's local storage and restored
+before the app renders, including in the installed PWA. Signing out does not
+clear the style. Other tabs for the same site follow the updated choice. Styles
+are device-local, not shared across accounts/devices or different site addresses.
 
 ## Private local files
 

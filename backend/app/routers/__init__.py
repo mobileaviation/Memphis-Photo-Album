@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from . import albums, auth, categories, photos, stats, users, notifications
+from . import albums, auth, categories, photos, stats, users, notifications, piwigo
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -10,3 +10,4 @@ api_router.include_router(photos.router)
 api_router.include_router(users.router)
 api_router.include_router(stats.router)
 api_router.include_router(notifications.router)
+api_router.include_router(piwigo.router)

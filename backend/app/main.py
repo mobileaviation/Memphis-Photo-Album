@@ -1,4 +1,4 @@
-"""FastAPI entry point for the Memphis Photo Album API."""
+"""FastAPI entry point for the MeMenTos API."""
 from __future__ import annotations
 
 import logging
@@ -18,6 +18,7 @@ from .routers import api_router
 from .seed import seed_database
 from .migrations import upgrade_schema
 from .notifications import initialize_push, run_push_worker
+from .piwigo_import import initialize_imports, shutdown_imports
 
 logging.basicConfig(
     level=logging.INFO,
@@ -38,18 +39,20 @@ async def lifespan(_: FastAPI):
     with SessionLocal() as db:
         seed_database(db)
     initialize_push()
+    initialize_imports()
     push_worker = asyncio.create_task(run_push_worker())
     log.info("API ready. Media stored in %s", settings.media_root)
     try:
         yield
     finally:
+        shutdown_imports()
         push_worker.cancel()
         with suppress(asyncio.CancelledError):
             await push_worker
 
 
 app = FastAPI(
-    title="Memphis Photo Album API",
+    title="MeMenTos API",
     description="Photo album and manager with album-scoped roles.",
     version="1.0.0",
     lifespan=lifespan,

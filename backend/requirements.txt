@@ -6,3 +6,5 @@ Pillow==13.0.0
 python-multipart==0.0.34
 python-dotenv==1.2.4
 pywebpush==2.5.0
+pillow-heif==1.8.1
+certifi==2026.11.20

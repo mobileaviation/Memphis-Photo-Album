@@ -49,13 +49,14 @@ def public_key() -> str | None:
     return _public_key
 
 
-def notify_upload(db, album_id: int, category_id: int | None, uploader: User, count: int, first_photo_id: int | None = None) -> None:
+def notify_upload(db, album_id: int, category_id: int | None, uploader: User, count: int, first_photo_id: int | None = None, video_count: int = 0) -> None:
     """Called in the same transaction as successful uploads: one alert per batch/user."""
     if count < 1:
         return
     album = db.get(Album, album_id)
     recipients = db.query(User).filter(User.is_active.is_(True), or_(User.role == "admin", User.album_id == album_id)).all()
-    noun = "photo" if count == 1 else "photos"
+    singular, plural = ("video", "videos") if video_count == count else ("item", "items") if video_count else ("photo", "photos")
+    noun = singular if count == 1 else plural
     for recipient in recipients:
         db.add(Notification(
             user_id=recipient.id, album_id=album_id, category_id=category_id,
@@ -77,12 +78,14 @@ def notification_url(notification: Notification) -> str:
 def push_payload(notification: Notification, locale: str = "en") -> str:
     title, body = notification.title, notification.body
     if locale == "nl":
-        match = re.fullmatch(r"(\d+) new photos?", title)
+        match = re.fullmatch(r"(\d+) new (photos?|videos?|items?)", title)
         if match:
-            title = f"{match[1]} nieuwe {'foto' if match[1] == '1' else 'foto’s'}"
-        match = re.fullmatch(r"(.+) added (\d+) photos? to (.+)\.", body)
+            noun = {"photo": "foto", "photos": "foto’s", "video": "video", "videos": "video’s", "item": "item", "items": "items"}[match[2]]
+            title = f"{match[1]} nieuwe {noun}"
+        match = re.fullmatch(r"(.+) added (\d+) (photos?|videos?|items?) to (.+)\.", body)
         if match:
-            body = f"{match[1]} heeft {match[2]} {'foto' if match[2] == '1' else 'foto’s'} toegevoegd aan {match[3]}."
+            noun = {"photo": "foto", "photos": "foto’s", "video": "video", "videos": "video’s", "item": "item", "items": "items"}[match[3]]
+            body = f"{match[1]} heeft {match[2]} {noun} toegevoegd aan {match[4]}."
     return json.dumps({"title": title, "body": body, "tag": f"photoalbum-{notification.id}", "url": notification_url(notification)})
 
 

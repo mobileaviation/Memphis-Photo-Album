@@ -22,6 +22,7 @@ import PhotoGrid from '../components/PhotoGrid.vue'
 import PhotoLightbox from '../components/PhotoLightbox.vue'
 import UploadModal from '../components/UploadModal.vue'
 import { t } from '../i18n'
+import { useDirectMobilePicker } from '../lib/uploadFlow'
 
 const PAGE_SIZE = 36
 
@@ -48,6 +49,7 @@ const selectionMode = ref(false)
 const selected = ref([])
 
 const uploadOpen = ref(false)
+const uploader = ref(null)
 const lightbox = reactive({ open: false, index: 0 })
 const linkedPhoto = ref(null)
 const lightboxPhotos = computed(() => linkedPhoto.value
@@ -232,7 +234,8 @@ async function openLinkedPhoto() {
 }
 
 function openUpload() {
-  uploadOpen.value = true
+  if (useDirectMobilePicker() && uploader.value) uploader.value.openPicker(uploadCategory.value)
+  else uploadOpen.value = true
 }
 
 async function onUploaded() {
@@ -340,7 +343,7 @@ async function confirmPhotoDelete() {
       selected.value = []
     } else {
       await api.delete(`/photos/${target.id}`)
-      toast.success('Photo deleted.')
+      toast.success(target.is_video ? 'Video deleted.' : 'Photo deleted.')
     }
     photoToDelete.value = null
     closeLightbox()
@@ -379,7 +382,7 @@ const deletePhotoMessage = computed(() => {
   const target = photoToDelete.value
   if (!target) return ''
   if (target.bulk) {
-    return t('Delete photos warning', { photos: pluralize(target.ids.length, 'photo') })
+    return t('Delete photos warning', { photos: pluralize(target.ids.length, 'item') })
   }
   return t('Delete photo warning', { name: target.title || target.original_name })
 })
@@ -433,7 +436,7 @@ onMounted(() => {
             <h1>{{ album.name }}</h1>
             <p>{{ album.description || $t('A colorful home for your photos.') }}</p>
             <div class="album-banner__meta">
-              <span><Icon name="image" :size="15" /> {{ pluralize(album.photo_count, 'photo') }}</span>
+              <span><Icon name="image" :size="15" /> {{ pluralize(album.photo_count, 'item') }}</span>
               <span><Icon name="folder" :size="15" /> {{ pluralize(album.category_count, 'category', 'categories') }}</span>
               <span><Icon name="users" :size="15" /> {{ pluralize(album.member_count, 'person', 'people') }}</span>
               <span v-if="!canEdit" class="badge badge--viewer">{{ $t('Read-only') }}</span>
@@ -444,7 +447,7 @@ onMounted(() => {
               <Icon name="folderPlus" :size="18" /> {{ $t('New category') }}
             </button>
             <button v-if="canEdit" class="btn btn--primary" type="button" @click="openUpload">
-              <Icon name="upload" :size="18" /> {{ $t('Upload photos') }}
+              <Icon name="upload" :size="18" /> {{ $t('Upload photos and videos') }}
             </button>
           </div>
           <span class="banner-shape banner-shape--circle"></span>
@@ -471,7 +474,7 @@ onMounted(() => {
               </div>
 
               <div class="toolbar__tools">
-                <select v-model="sort" class="select sort-select" :aria-label="$t('Sort photos')" @change="changeSort">
+                <select v-model="sort" class="select sort-select" :aria-label="$t('Sort photos and videos')" @change="changeSort">
                   <option value="newest">{{ $t('Newest first') }}</option>
                   <option value="oldest">{{ $t('Oldest first') }}</option>
                   <option value="name">{{ $t('By name') }}</option>
@@ -544,7 +547,7 @@ onMounted(() => {
               >
                 <template v-if="canEdit">
                   <button class="btn btn--sm btn--primary" type="button" @click="openUpload">
-                    <Icon name="upload" :size="15" /> {{ $t('Upload photos') }}
+                    <Icon name="upload" :size="15" /> {{ $t('Upload photos and videos') }}
                   </button>
                   <button class="btn btn--sm btn--yellow" type="button" @click="openCategoryCreate(uploadCategory)">
                     <Icon name="folderPlus" :size="15" /> {{ $t('New category') }}
@@ -558,11 +561,13 @@ onMounted(() => {
     </div>
 
     <UploadModal
+      ref="uploader"
       :open="uploadOpen"
       :album-id="albumId"
       :categories="flatCategories"
       :default-category-id="uploadCategory"
       @close="uploadOpen = false"
+      @show-progress="uploadOpen = true"
       @uploaded="onUploaded"
     />
 
@@ -598,9 +603,9 @@ onMounted(() => {
 
     <ConfirmDialog
       :open="Boolean(photoToDelete)"
-      :title="photoToDelete?.bulk ? 'Delete these photos?' : 'Delete this photo?'"
+      :title="photoToDelete?.bulk ? 'Delete selected items?' : photoToDelete?.is_video ? 'Delete this video?' : 'Delete this photo?'"
       :message="deletePhotoMessage"
-      :confirm-label="photoToDelete?.bulk ? 'Delete photos' : 'Delete photo'"
+      :confirm-label="photoToDelete?.bulk ? 'Delete' : photoToDelete?.is_video ? 'Delete video' : 'Delete photo'"
       :busy="deletingPhoto"
       @close="photoToDelete = null"
       @confirm="confirmPhotoDelete"

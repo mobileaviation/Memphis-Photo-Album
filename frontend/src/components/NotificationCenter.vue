@@ -159,7 +159,7 @@ onBeforeUnmount(() => {
     <Icon name="bell" :size="21" />
     <span v-if="unread" class="notification-badge">{{ unread > 99 ? '99+' : unread }}</span>
   </button>
-  <BaseModal :open="open" title="Notifications" subtitle="New photos in albums you can access." size="lg" @close="open = false">
+  <BaseModal :open="open" title="Notifications" subtitle="New photos and videos in albums you can access." size="lg" @close="open = false">
     <section class="push-settings">
       <strong>{{ $t('Phone notifications') }}</strong>
       <p>{{ $t('Opt in to receive alerts even when the app is closed. Album names and upload details may appear on your lock screen.') }}</p>
@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
       <button class="btn btn--sm btn--ghost" type="button" :disabled="loading" @click="load()">{{ $t('Refresh') }}</button>
     </div>
     <p v-if="error" role="alert">{{ $t(error) }}</p>
-    <p v-else-if="!items.length">{{ $t(loading ? 'Loading…' : 'No new-photo notifications yet.') }}</p>
+    <p v-else-if="!items.length">{{ $t(loading ? 'Loading…' : 'No upload notifications yet.') }}</p>
     <ul v-else class="notification-list">
       <li v-for="item in items" :key="item.id">
         <button type="button" :class="{ unread: !item.read }" @click="visit(item)">

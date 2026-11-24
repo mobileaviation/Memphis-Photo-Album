@@ -105,7 +105,7 @@ onBeforeUnmount(() => { requestId++ })
 </script>
 
 <template>
-  <BaseModal :open="open && !viewerOpen" title="Search" subtitle="Find categories and photos anywhere in the selected album." size="lg" @close="emit('close')">
+  <BaseModal :open="open && !viewerOpen" title="Search" subtitle="Find categories, photos and videos anywhere in the selected album." size="lg" @close="emit('close')">
     <form class="search-form" @submit.prevent="search(false)">
       <div class="field">
         <label for="search-album">{{ $t('Album') }}</label>
@@ -122,12 +122,12 @@ onBeforeUnmount(() => { requestId++ })
     </form>
     <p v-if="error" role="alert">{{ $t(error) }}</p>
     <template v-else-if="searched">
-      <p class="search-summary" role="status">{{ loading ? $t('Searching…') : `${pluralize(total, 'photo')} · ${pluralize(matchingCategories.length, 'category', 'categories')}` }}</p>
+      <p class="search-summary" role="status">{{ loading ? $t('Searching…') : `${pluralize(total, 'item')} · ${pluralize(matchingCategories.length, 'category', 'categories')}` }}</p>
       <PhotoGrid :photos="photos" :categories="matchingCategories" :loading="loading"
         :can-load-more="photos.length < total" :loading-more="loadingMore"
         @open-category="openCategory" @open="(_, index) => { viewerIndex = index; viewerOpen = true }"
         @load-more="search(true)">
-        <template #empty><p>{{ $t('No matching categories or photos.') }}</p></template>
+        <template #empty><p>{{ $t('No matching categories, photos or videos.') }}</p></template>
       </PhotoGrid>
     </template>
     <p v-else class="search-summary">{{ $t('Enter a search term to find photos and categories. Your current album view stays unchanged.') }}</p>

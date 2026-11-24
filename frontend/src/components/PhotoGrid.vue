@@ -38,7 +38,7 @@ function isSelected(id) {
       <slot name="empty">
         <EmptyState
           icon="image"
-          title="No photos here yet"
+           title="No photos or videos here yet"
            message="Upload a few favourites or open another category."
         />
       </slot>
@@ -79,7 +79,7 @@ function isSelected(id) {
         <button class="btn btn--yellow" type="button" :disabled="loadingMore" @click="emit('load-more')">
           <span v-if="loadingMore" class="spinner spinner--small"></span>
           <Icon v-else name="plus" :size="16" />
-          {{ $t(loadingMore ? 'Loading…' : 'Load more photos') }}
+          {{ $t(loadingMore ? 'Loading…' : 'Load more') }}
         </button>
       </div>
     </template>

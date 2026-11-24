@@ -1,1 +1,1 @@
-"""Memphis Photo Album backend package."""
+"""MeMenTos backend package."""

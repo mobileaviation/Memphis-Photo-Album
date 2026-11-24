@@ -19,7 +19,7 @@ import uvicorn  # noqa: E402
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the Memphis Photo Album API")
+    parser = argparse.ArgumentParser(description="Run the MeMenTos API")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--reload", action="store_true")

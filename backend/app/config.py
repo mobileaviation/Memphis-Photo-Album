@@ -30,6 +30,8 @@ class Settings:
     max_upload_mb: int
     cors_origins: tuple[str, ...]
     app_name: str
+    max_video_upload_mb: int = 200
+    max_video_duration_seconds: int = 600
 
 
 def _build_database_url() -> str:
@@ -69,7 +71,9 @@ def get_settings() -> Settings:
             media_root=media_root,
             max_upload_mb=_int("MAX_UPLOAD_MB", 30),
             cors_origins=origins,
-            app_name=os.getenv("APP_NAME", "Memphis Photo Album"),
+            app_name=os.getenv("APP_NAME", "MeMenTos"),
+            max_video_upload_mb=max(1, _int("MAX_VIDEO_UPLOAD_MB", 200)),
+            max_video_duration_seconds=max(1, _int("MAX_VIDEO_DURATION_SECONDS", 600)),
         )
     return _settings
 

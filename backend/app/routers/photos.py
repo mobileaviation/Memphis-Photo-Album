@@ -4,16 +4,20 @@ import math
 import re
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
+from starlette.concurrency import run_in_threadpool
 
 from ..config import settings
 from ..database import get_db
 from ..deps import ensure_album_access, get_current_user, require_editor, resolve_album_id
 from ..media import ImageError, absolute_media_path, delete_photo_files, store_image
+from ..live_photos import is_video_upload, pair_uploads, store_motion
+from ..videos import store_video
 from ..models import Category, Photo, User
 from ..schemas import (
     BulkDeleteIn,
@@ -139,6 +143,7 @@ async def upload_photos(
     category_id: int | None = Form(default=None),
     user: User = Depends(require_editor),
     db: Session = Depends(get_db),
+    combine_live_photos: bool = Form(default=True),
 ) -> UploadResult:
     album_id = resolve_album_id(db, user, album_id)
     ensure_album_access(db, user, album_id, write=True)
@@ -147,44 +152,59 @@ async def upload_photos(
     if not files:
         raise HTTPException(status_code=400, detail="No files were provided.")
     if len(files) > 60:
-        raise HTTPException(status_code=400, detail="Please upload at most 60 photos at a time.")
+        raise HTTPException(status_code=400, detail="Please upload at most 60 files at a time.")
 
-    max_bytes = settings.max_upload_mb * 1024 * 1024
     created: list[Photo] = []
-    failed: list[dict] = []
+    pairs, failed = pair_uploads(files, combine_live_photos=combine_live_photos is not False)
 
-    for upload in files:
-        name = upload.filename or "photo"
-        try:
-            data = await upload.read(max_bytes + 1)
-            if not data:
-                failed.append({"name": name, "error": "The file is empty."})
-                continue
-            if len(data) > max_bytes:
-                failed.append(
-                    {"name": name, "error": f"File is larger than {settings.max_upload_mb} MB."}
+    async def read_file(upload: UploadFile, video: bool = False) -> bytes:
+        max_mb = settings.max_video_upload_mb if video else settings.max_upload_mb
+        max_bytes = max_mb * 1024 * 1024
+        data = await upload.read(max_bytes + 1)
+        if not data:
+            raise ImageError("The file is empty.")
+        if len(data) > max_bytes:
+            raise ImageError(f"File is larger than {max_mb} MB.")
+        return data
+
+    try:
+        for upload, motion in pairs:
+            name = upload.filename or "photo"
+            display_name = f"{name} + {motion.filename}" if motion else name
+            stored = None
+            try:
+                video_upload = is_video_upload(upload)
+                data = await read_file(upload, video=video_upload)
+                motion_data = await read_file(motion) if motion else None
+                stored = await run_in_threadpool(store_video if video_upload else store_image, data, album_id, name)
+                if motion_data is not None:
+                    stored.update(await run_in_threadpool(store_motion, motion_data, album_id, motion.filename or "live.mov"))
+                    stored["size_bytes"] += len(motion_data)
+                photo = Photo(
+                    album_id=album_id,
+                    category_id=category.id if category else None,
+                    uploaded_by=user.id,
+                    title=_title_from_name(name),
+                    **stored,
                 )
-                continue
-            stored = store_image(data, album_id, name)
-            photo = Photo(
-                album_id=album_id,
-                category_id=category.id if category else None,
-                uploaded_by=user.id,
-                title=_title_from_name(name),
-                **stored,
-            )
-            db.add(photo)
-            created.append(photo)
-        except ImageError as exc:
-            failed.append({"name": name, "error": str(exc)})
-        except Exception as exc:  # pragma: no cover - defensive
-            failed.append({"name": name, "error": f"Could not process this file: {exc}"})
-        finally:
+                db.add(photo)
+                created.append(photo)
+            except ImageError as exc:
+                if stored:
+                    delete_photo_files(SimpleNamespace(**stored))
+                failed.append({"name": display_name, "error": str(exc)})
+            except Exception:  # pragma: no cover - defensive
+                if stored:
+                    delete_photo_files(SimpleNamespace(**stored))
+                failed.append({"name": display_name, "error": "Could not process this file."})
+    finally:
+        for upload in files:
             await upload.close()
 
     if created:
         db.flush()
-        notify_upload(db, album_id, category.id if category else None, user, len(created), first_photo_id=created[0].id)
+        notify_upload(db, album_id, category.id if category else None, user, len(created), first_photo_id=created[0].id,
+                      video_count=sum(photo.mime_type.startswith("video/") for photo in created))
         db.commit()
         for photo in created:
             db.refresh(photo)
@@ -334,6 +354,49 @@ def photo_original(
         filename=photo.original_name,
         headers={"Cache-Control": "private, max-age=86400"},
     )
+
+
+@router.get("/{photo_id}/motion")
+def photo_motion(
+    photo_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    photo = _get_photo(db, photo_id)
+    ensure_album_access(db, user, photo.album_id)
+    if not photo.motion_display_key or photo.mime_type.startswith("video/"):
+        raise HTTPException(status_code=404, detail="This photo has no Live Photo video.")
+    return _serve(photo.motion_display_key, "video/mp4")
+
+
+@router.get("/{photo_id}/video")
+def video_display(
+    photo_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    photo = _get_photo(db, photo_id)
+    ensure_album_access(db, user, photo.album_id)
+    if not photo.mime_type.startswith("video/") or not photo.motion_display_key:
+        raise HTTPException(status_code=404, detail="This item has no video.")
+    return _serve(photo.motion_display_key, "video/mp4")
+
+
+@router.get("/{photo_id}/motion-original")
+def photo_motion_original(
+    photo_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    photo = _get_photo(db, photo_id)
+    ensure_album_access(db, user, photo.album_id)
+    if not photo.motion_storage_key:
+        raise HTTPException(status_code=404, detail="This photo has no Live Photo video.")
+    path = absolute_media_path(photo.motion_storage_key)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Image file is missing from storage.")
+    mime = "video/quicktime" if path.suffix.lower() == ".mov" else "video/mp4"
+    return FileResponse(path, media_type=mime, filename=photo.motion_original_name, headers={"Cache-Control": "private, max-age=86400"})
 
 
 def _serve(key: str, media_type: str) -> FileResponse:

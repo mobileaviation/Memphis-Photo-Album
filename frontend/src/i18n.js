@@ -36,10 +36,11 @@ export function t(key, params = {}) {
   // Existing inbox records keep their English snapshot; translate only the
   // known generated format, never user-supplied names, captions or categories.
   if (locale.value === 'nl' && !nl[text]) {
-    const title = text.match(/^(\d+) new photos?$/)
-    const body = text.match(/^(.+) added (\d+) photos? to (.+)\.$/)
-    if (title) result = `${title[1]} nieuwe ${Number(title[1]) === 1 ? 'foto' : 'foto’s'}`
-    else if (body) result = `${body[1]} heeft ${body[2]} ${Number(body[2]) === 1 ? 'foto' : 'foto’s'} toegevoegd aan ${body[3]}.`
+    const title = text.match(/^(\d+) new (photos?|videos?|items?)$/)
+    const body = text.match(/^(.+) added (\d+) (photos?|videos?|items?) to (.+)\.$/)
+    const nouns = { photo: 'foto', photos: 'foto’s', video: 'video', videos: 'video’s', item: 'item', items: 'items' }
+    if (title) result = `${title[1]} nieuwe ${nouns[title[2]]}`
+    else if (body) result = `${body[1]} heeft ${body[2]} ${nouns[body[3]]} toegevoegd aan ${body[4]}.`
     else {
       const moved = text.match(/^Moved (\d+) photo\(s\) to (.+)\.$/)
       const deleted = text.match(/^Deleted (\d+) photo\(s\)\.$/)
@@ -47,12 +48,14 @@ export function t(key, params = {}) {
       const largeFile = text.match(/^File is larger than (\d+) MB\.$/)
       const shortString = text.match(/^String should have at least (\d+) characters?$/)
       const longString = text.match(/^String should have at most (\d+) characters?$/)
+      const videoLength = text.match(/^Videos must be no longer than (\d+) seconds\.$/)
       if (moved) result = `${moved[1]} foto(s) verplaatst naar ${moved[2] === 'Uncategorized' ? nl.Uncategorized : moved[2]}.`
       else if (deleted) result = `${deleted[1]} foto(s) verwijderd.`
       else if (category) result = `Categorie verwijderd. ${category[1]} foto(s) verplaatst naar ${category[2] === 'Uncategorized' || category[2] === 'the parent category' ? nl[category[2]] : category[2]}.`
       else if (largeFile) result = `Het bestand is groter dan ${largeFile[1]} MB.`
       else if (shortString) result = `De tekst moet minimaal ${shortString[1]} tekens bevatten.`
       else if (longString) result = `De tekst mag maximaal ${longString[1]} tekens bevatten.`
+      else if (videoLength) result = `Video’s mogen niet langer dan ${videoLength[1]} seconden duren.`
     }
   }
   return result.replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match)

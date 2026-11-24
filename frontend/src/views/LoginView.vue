@@ -7,6 +7,7 @@ import { apiError } from '../api'
 import BrandMark from '../components/BrandMark.vue'
 import Icon from '../components/Icon.vue'
 import LanguageSwitcher from '../components/LanguageSwitcher.vue'
+import ThemeSwitcher from '../components/ThemeSwitcher.vue'
 import { t } from '../i18n'
 
 const auth = useAuthStore()
@@ -70,7 +71,7 @@ async function submit() {
       <div class="art-top">
         <div class="brand brand--light">
           <BrandMark :size="46" />
-          <span class="brand__text"><strong>Memphis</strong><small>{{ $t('photo album') }}</small></span>
+          <span class="brand__text"><strong>MeMenTos</strong><small>{{ $t('photo album') }}</small></span>
         </div>
         <span class="art-sticker">EST. 2026</span>
       </div>
@@ -112,10 +113,10 @@ async function submit() {
 
     <section class="login-panel">
       <div class="login-card">
-        <div class="login-language"><LanguageSwitcher /></div>
+        <div class="login-language"><LanguageSwitcher /><ThemeSwitcher compact /></div>
         <div class="login-card__mobile-brand">
           <BrandMark :size="42" />
-          <span><strong>Memphis</strong><small>{{ $t('photo album') }}</small></span>
+          <span><strong>MeMenTos</strong><small>{{ $t('photo album') }}</small></span>
         </div>
 
         <span class="eyebrow eyebrow--pink">{{ $t('Sign in') }}</span>
@@ -203,7 +204,7 @@ async function submit() {
 </template>
 
 <style scoped>
-.login-language { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.login-language { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-bottom: 14px; }
 .login {
   min-height: 100dvh;
   display: grid;

@@ -133,6 +133,10 @@ class PhotoOut(ORMModel):
     tags: str | None = None
     original_name: str
     mime_type: str
+    is_live_photo: bool = False
+    is_video: bool = False
+    duration_seconds: float | None = None
+    motion_original_name: str | None = None
     size_bytes: int
     width: int | None = None
     height: int | None = None

@@ -1,34 +1,52 @@
-"""Generate opaque PWA icons: python frontend/scripts/generate_icons.py."""
+"""Generate MeMenTos logo/PWA icons from the supplied artwork (never redraw it)."""
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend" / "vendor"))
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
+
+SOURCE = ROOT / "frontend" / "public" / "branding" / "logo.png"
+BACKGROUND = "#1b2030"
+
+
+def load_logo():
+    """Trim this artwork's white outer margin and retain its rounded-square tile."""
+    with Image.open(SOURCE) as source:
+        image = ImageOps.exif_transpose(source).convert("RGBA")
+    # The supplied image has a white surround and a dark rounded-square tile.
+    foreground = image.convert("L").point(lambda value: 255 if value < 180 else 0)
+    bounds = foreground.getbbox()
+    if not bounds:
+        raise ValueError("The source image does not contain the expected logo artwork")
+    image = image.crop(bounds)
+    scale = 3
+    mask = Image.new("L", (image.width * scale, image.height * scale), 0)
+    draw = ImageDraw.Draw(mask)
+    draw.rounded_rectangle((0, 0, mask.width - 1, mask.height - 1), radius=round(min(mask.size) * 0.25), fill=255)
+    image.putalpha(mask.resize(image.size, Image.Resampling.LANCZOS))
+    return image
 
 
 def make_icon(size, maskable=False):
-    scale = 3
-    image = Image.new("RGB", (size * scale, size * scale), "#fff8e7")
-    draw = ImageDraw.Draw(image)
-    # Keep the maskable artwork inside the central 80% safe circle.
-    inset = 0.24 if maskable else 0.13
-    unit = size * scale
-    def box(values):
-        return tuple(round((inset + value * (1 - 2 * inset)) * unit) for value in values)
-    stroke = max(2, round(unit * 0.025))
-    draw.rounded_rectangle(box((0, 0, 1, 1)), radius=unit * 0.13, fill="#fffdf7", outline="#1b1b1f", width=stroke)
-    draw.ellipse(box((0.13, 0.13, 0.73, 0.73)), fill="#ff4d6d", outline="#1b1b1f", width=stroke)
-    draw.polygon([box((0.42, 0.84)), box((0.75, 0.35)), box((0.91, 0.86))], fill="#3ddc97", outline="#1b1b1f", width=stroke)
-    draw.line([box((0.1, 0.84)), box((0.24, 0.91)), box((0.37, 0.79)), box((0.51, 0.9))], fill="#ffd23f", width=stroke * 2)
-    return image.resize((size, size), Image.Resampling.LANCZOS)
+    image = Image.new("RGB", (size, size), BACKGROUND)
+    # Shrink the tile in the maskable version to keep its film-ribbon artwork
+    # inside Android's central safe area, with a full-bleed opaque background.
+    artwork_size = round(size * 0.8) if maskable else size
+    logo = load_logo().resize((artwork_size, artwork_size), Image.Resampling.LANCZOS)
+    offset = (size - artwork_size) // 2
+    image.paste(logo, (offset, offset), logo)
+    return image
 
 
 if __name__ == "__main__":
     target = ROOT / "frontend" / "public" / "icons"
     target.mkdir(parents=True, exist_ok=True)
+    load_logo().resize((512, 512), Image.Resampling.LANCZOS).save(SOURCE.parent / "app-logo.png", optimize=True)
     for filename, size, maskable in (
         ("icon-192.png", 192, False), ("icon-512.png", 512, False),
         ("maskable-512.png", 512, True), ("apple-touch-icon.png", 180, False),
     ):
         make_icon(size, maskable).save(target / filename, optimize=True)
+    make_icon(32).save(target / "favicon-32.png", optimize=True)
+    make_icon(48).save(target / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])

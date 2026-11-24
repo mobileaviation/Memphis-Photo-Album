@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import api, { apiError, mediaUrl } from '../api'
-import { formatBytes, formatDate } from '../lib/format'
+import { formatBytes, formatDate, formatDuration } from '../lib/format'
 import { useToastStore } from '../stores/toast'
 import BaseModal from './BaseModal.vue'
 import Icon from './Icon.vue'
@@ -50,7 +50,7 @@ async function save() {
       taken_at: form.takenAt ? `${form.takenAt}:00` : null,
     }
     const { data } = await api.patch(`/photos/${props.photo.id}`, payload)
-    toast.success('Photo details saved.')
+    toast.success(props.photo.is_video ? 'Video details saved.' : 'Photo details saved.')
     emit('saved', data)
     emit('close')
   } catch (error) {
@@ -64,7 +64,7 @@ async function save() {
 <template>
   <BaseModal
     :open="isOpen"
-    title="Edit photo"
+    :title="photo?.is_video ? 'Edit video' : 'Edit photo'"
     subtitle="Give it a name, file it away, or add a little context."
     size="lg"
     @close="emit('close')"
@@ -73,6 +73,7 @@ async function save() {
       <div class="edit-preview">
         <img :src="mediaUrl(photo.id, 'thumb')" :alt="photo.title || photo.original_name" />
         <dl class="edit-facts">
+          <div v-if="photo.is_video"><dt>{{ $t('Duration') }}</dt><dd>{{ formatDuration(photo.duration_seconds) }}</dd></div>
           <div>
             <dt>{{ $t('Original') }}</dt>
             <dd class="mono">{{ photo.original_name }}</dd>
@@ -94,8 +95,8 @@ async function save() {
             <dd>{{ photo.uploader_name || $t('Unknown') }}</dd>
           </div>
         </dl>
-        <PhotoCameraInfo :photo="photo" />
-        <div class="edit-location">
+        <PhotoCameraInfo v-if="!photo.is_video" :photo="photo" />
+        <div v-if="!photo.is_video" class="edit-location">
           <strong>{{ $t('Location (GPS)') }}</strong>
           <PhotoLocation :photo="photo" />
         </div>
@@ -104,7 +105,7 @@ async function save() {
       <form class="stack edit-form" @submit.prevent="save">
         <div class="field">
           <label for="photo-title">{{ $t('Title') }}</label>
-          <input id="photo-title" v-model="form.title" class="input" maxlength="200" :placeholder="$t('Give this photo a name')" />
+          <input id="photo-title" v-model="form.title" class="input" maxlength="200" :placeholder="$t(photo.is_video ? 'Give this video a name' : 'Give this photo a name')" />
         </div>
 
         <div class="field">
@@ -143,7 +144,7 @@ async function save() {
 
     <template #footer>
       <button class="btn btn--danger btn--sm footer-delete" type="button" :disabled="saving" @click="emit('request-delete', photo)">
-        <Icon name="trash" :size="16" /> {{ $t('Delete photo') }}
+        <Icon name="trash" :size="16" /> {{ $t(photo?.is_video ? 'Delete video' : 'Delete photo') }}
       </button>
       <button class="btn btn--ghost" type="button" :disabled="saving" @click="emit('close')">{{ $t('Cancel') }}</button>
       <button class="btn btn--primary" type="button" :disabled="saving" @click="save">

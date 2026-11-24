@@ -35,6 +35,15 @@ export function formatBytes(bytes) {
   return `${new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: value >= 10 || index === 0 ? 0 : 1 }).format(value)} ${units[index]}`
 }
 
+export function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return ''
+  const total = Math.round(seconds)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor(total % 3600 / 60)
+  const remaining = String(total % 60).padStart(2, '0')
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remaining}` : `${minutes}:${remaining}`
+}
+
 export function pluralize(count, singular, plural = `${singular}s`) {
   return `${count} ${t(count === 1 ? singular : plural)}`
 }

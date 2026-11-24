@@ -36,7 +36,7 @@ function onDrop(event) {
       <span class="category-card__meta">
         <strong>{{ category.name }}</strong>
         <span>{{ pluralize((category.children || []).length, 'subcategory', 'subcategories') }}</span>
-        <span>{{ pluralize(category.photo_count || 0, 'photo') }}</span>
+        <span>{{ pluralize(category.photo_count || 0, 'item') }}</span>
       </span>
     </button>
     <div v-if="editable" class="category-card__tools">

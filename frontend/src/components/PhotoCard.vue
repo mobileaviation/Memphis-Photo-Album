@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { formatDate } from '../lib/format'
+import { formatDate, formatDuration } from '../lib/format'
 import { mediaUrl } from '../api'
 import Icon from './Icon.vue'
 
@@ -54,6 +54,8 @@ function onDragStart(event) {
   >
     <div class="photo-card__frame">
       <img :src="mediaUrl(photo.id, 'thumb')" :alt="label" loading="lazy" draggable="false" />
+      <span v-if="photo.is_live_photo && !selectable" class="photo-card__live" :title="$t('Live Photo')"><Icon name="livePhoto" :size="14" /> {{ $t('Live Photo') }}</span>
+      <span v-if="photo.is_video && !selectable" class="photo-card__live" :title="$t('Video')"><Icon name="video" :size="14" /> {{ $t('Video') }} · {{ formatDuration(photo.duration_seconds) }}</span>
       <span v-if="dateLabel" class="photo-card__date">{{ dateLabel }}</span>
 
       <span v-if="selectable" class="photo-card__check" :class="{ 'is-on': selected }">
@@ -64,8 +66,8 @@ function onDragStart(event) {
         <button
           class="photo-tool"
           type="button"
-          :aria-label="$t('Edit photo')"
-          :title="$t('Edit photo')"
+          :aria-label="$t(photo.is_video ? 'Edit video' : 'Edit photo')"
+          :title="$t(photo.is_video ? 'Edit video' : 'Edit photo')"
           @click.stop="emit('edit', photo)"
         >
           <Icon name="edit" :size="15" />
@@ -73,8 +75,8 @@ function onDragStart(event) {
         <button
           class="photo-tool photo-tool--danger"
           type="button"
-          :aria-label="$t('Delete photo')"
-          :title="$t('Delete photo')"
+          :aria-label="$t(photo.is_video ? 'Delete video' : 'Delete photo')"
+          :title="$t(photo.is_video ? 'Delete video' : 'Delete photo')"
           @click.stop="emit('delete', photo)"
         >
           <Icon name="trash" :size="15" />
@@ -94,6 +96,7 @@ function onDragStart(event) {
 </template>
 
 <style scoped>
+.photo-card__live { position: absolute; top: 7px; left: 7px; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--paper); font-size: 0.62rem; font-weight: 700; }
 .photo-card {
   position: relative;
   display: flex;

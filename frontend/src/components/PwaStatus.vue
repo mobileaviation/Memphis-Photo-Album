@@ -61,7 +61,7 @@ onBeforeUnmount(() => {
     </template>
   </aside>
 
-  <BaseModal :open="instructionsOpen" title="Install Memphis" subtitle="Keep your album on your Home Screen." :layer="140" @close="instructionsOpen = false">
+  <BaseModal :open="instructionsOpen" title="Install MeMenTos" subtitle="Keep your album on your Home Screen." :layer="140" @close="instructionsOpen = false">
     <ol class="install-steps">
       <li>{{ $t('Open this site in Safari.') }}</li>
       <li>{{ $t('iOS install share') }}</li>

@@ -144,6 +144,10 @@ class Photo(Base):
     storage_key: Mapped[str] = mapped_column(String(255), nullable=False)
     thumb_key: Mapped[str] = mapped_column(String(255), nullable=False)
     display_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    motion_storage_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    motion_display_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    motion_original_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    duration_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
     original_name: Mapped[str] = mapped_column(String(255), nullable=False)
     mime_type: Mapped[str] = mapped_column(String(100), nullable=False, default="image/jpeg")
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -202,4 +206,50 @@ class PushSubscription(Base):
     p256dh: Mapped[str] = mapped_column(String(128), nullable=False)
     auth: Mapped[str] = mapped_column(String(64), nullable=False)
     locale: Mapped[str] = mapped_column(String(2), nullable=False, default="en", server_default="en")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+
+class PiwigoCategoryMap(Base):
+    __tablename__ = "piwigo_category_maps"
+    __table_args__ = (Index("uq_piwigo_category_source", "source_key", "album_id", "source_category_id", unique=True),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id", ondelete="CASCADE"), nullable=False)
+    source_category_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"), nullable=False)
+
+
+class PiwigoMediaMap(Base):
+    __tablename__ = "piwigo_media_maps"
+    __table_args__ = (Index("uq_piwigo_media_source", "source_key", "album_id", "source_category_id", "source_image_id", unique=True),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id", ondelete="CASCADE"), nullable=False)
+    source_category_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_image_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    photo_id: Mapped[int] = mapped_column(ForeignKey("photos.id", ondelete="CASCADE"), nullable=False)
+
+
+class PiwigoImportJob(Base):
+    __tablename__ = "piwigo_import_jobs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id", ondelete="CASCADE"), nullable=False)
+    source_url: Mapped[str] = mapped_column(Text, nullable=False)
+    category_ids: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued")
+    stage: Mapped[str] = mapped_column(String(160), nullable=False, default="Queued")
+    categories_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    categories_done: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    items_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    imported: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    skipped: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    video_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    current_file: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    errors: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    notify_users: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    notified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    first_photo_id: Mapped[int | None] = mapped_column(ForeignKey("photos.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())

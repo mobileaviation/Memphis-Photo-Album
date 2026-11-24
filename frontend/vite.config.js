@@ -8,11 +8,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: null,
-      includeAssets: ['icons/*.png', 'push-events.js'],
+      includeAssets: ['icons/*.png', 'icons/*.ico', 'branding/app-logo.png', 'push-events.js'],
       manifest: {
         id: '/',
-        name: 'Memphis Photo Album',
-        short_name: 'Memphis',
+        name: 'MeMenTos',
+        short_name: 'MeMenTos',
         description: 'Your shared albums, categories and favorite photos.',
         lang: 'en',
         start_url: '/',
@@ -29,6 +29,7 @@ export default defineConfig({
       workbox: {
         cacheId: 'memphis-photo-album',
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
+        globIgnores: ['**/branding/logo.png'],
         cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/(?:docs|redoc|openapi\.json)(?:\/|$)/],

@@ -26,7 +26,7 @@ const form = reactive({ name: '', description: '', accent: 'pink' })
 const modalTitle = computed(() => (editing.value ? 'Edit album' : 'Create a new album'))
 const statsTiles = computed(() => [
   { label: 'Albums', value: stats.value?.albums ?? 0, icon: 'albums', color: 'pink' },
-  { label: 'Photos', value: stats.value?.photos ?? 0, icon: 'image', color: 'yellow' },
+  { label: 'Photos and videos', value: stats.value?.photos ?? 0, icon: 'image', color: 'yellow' },
   { label: 'People', value: stats.value?.users ?? 0, icon: 'users', color: 'green' },
   { label: 'Storage', value: formatBytes(stats.value?.storage_bytes ?? 0), icon: 'folder', color: 'blue' },
 ])
@@ -127,6 +127,7 @@ onMounted(load)
           </p>
         </div>
         <div class="row row--wrap">
+          <RouterLink :to="{ name: 'piwigo-import' }" class="btn btn--yellow"><Icon name="download" :size="18" /> {{ $t('Import from Piwigo') }}</RouterLink>
           <button class="btn btn--primary" type="button" @click="openCreate">
             <Icon name="plus" :size="18" /> {{ $t('New album') }}
           </button>
@@ -178,7 +179,7 @@ onMounted(load)
             <p class="album-card__desc">{{ album.description || $t('No description yet.') }}</p>
 
             <div class="album-card__meta">
-              <span><Icon name="image" :size="15" /> {{ pluralize(album.photo_count, 'photo') }}</span>
+              <span><Icon name="image" :size="15" /> {{ pluralize(album.photo_count, 'item') }}</span>
               <span><Icon name="folder" :size="15" /> {{ pluralize(album.category_count, 'category', 'categories') }}</span>
               <span><Icon name="users" :size="15" /> {{ pluralize(album.member_count, 'person', 'people') }}</span>
             </div>
@@ -288,7 +289,7 @@ onMounted(load)
     <ConfirmDialog
       :open="Boolean(deleteTarget)"
       title="Delete this album?"
-      :message="deleteTarget ? $t('Delete album warning', { name: deleteTarget.name, photos: pluralize(deleteTarget.photo_count, 'photo') }) : ''"
+      :message="deleteTarget ? $t('Delete album warning', { name: deleteTarget.name, photos: pluralize(deleteTarget.photo_count, 'item') }) : ''"
       confirm-label="Delete album"
       :busy="deleting"
       @close="deleteTarget = null"

@@ -150,6 +150,15 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual(english["title"], "2 new photos")
         self.assertEqual(dutch["url"], english["url"])
 
+    def test_video_upload_notifications_and_dutch_push_text(self):
+        notifications.notify_upload(self.db, self.album.id, None, self.editor, 2, video_count=2)
+        self.db.commit()
+        row = self.db.query(Notification).first()
+        self.assertEqual(row.title, "2 new videos")
+        dutch = json.loads(notifications.push_payload(row, "nl"))
+        self.assertEqual(dutch["title"], "2 nieuwe video’s")
+        self.assertEqual(dutch["body"], "editor heeft 2 video’s toegevoegd aan First album.")
+
     def test_only_trusted_https_push_services_are_accepted(self):
         for endpoint in ("http://fcm.googleapis.com/test", "https://127.0.0.1/test", "https://example.com/test", "https://fcm.googleapis.com.evil.test/test", "https://fcm.googleapis.com:8443/test"):
             with self.subTest(endpoint=endpoint), self.assertRaises(ValidationError):
