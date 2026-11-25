@@ -4,8 +4,11 @@ import { storage } from './lib/storage'
 export const TOKEN_KEY = 'memphis.token'
 export const USER_KEY = 'memphis.user'
 
+// Vite injects the deployment base path (for example /photos/).
+export const APP_BASE = import.meta.env.BASE_URL || '/'
+
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: `${APP_BASE}api`,
   timeout: 120000,
 })
 
@@ -25,8 +28,9 @@ api.interceptors.response.use(
     if (status === 401 && !isLogin) {
       storage.removeItem(TOKEN_KEY)
       storage.removeItem(USER_KEY)
-      if (!window.location.pathname.startsWith('/login')) {
-        window.location.assign('/login?expired=1')
+      const loginPath = `${APP_BASE}login`
+      if (!window.location.pathname.startsWith(loginPath)) {
+        window.location.assign(`${loginPath}?expired=1`)
       }
     }
     return Promise.reject(error)
@@ -35,7 +39,7 @@ api.interceptors.response.use(
 
 export function mediaUrl(photoId, kind = 'thumb') {
   const token = storage.getItem(TOKEN_KEY) || ''
-  return `/api/photos/${photoId}/${kind}?token=${encodeURIComponent(token)}`
+  return `${APP_BASE}api/photos/${photoId}/${kind}?token=${encodeURIComponent(token)}`
 }
 
 export function apiError(error) {

@@ -4,6 +4,22 @@
   var panel = document.getElementById('app-recovery');
   var detail = document.getElementById('app-recovery-detail');
   var status = document.getElementById('app-recovery-status');
+  var base = '/';
+  try {
+    var script = document.currentScript;
+    if (!script) {
+      var scripts = document.getElementsByTagName('script');
+      for (var i = 0; i < scripts.length; i++) {
+        if (scripts[i].src && /\/startup\.js(?:[?#]|$)/.test(scripts[i].src)) {
+          script = scripts[i];
+          break;
+        }
+      }
+    }
+    if (script && script.src) {
+      base = new URL('.', script.src).pathname;
+    }
+  } catch (error) { /* Keep the root path. */ }
   var dutch = false;
   var translations = {
     'Let’s get your album open': 'Laten we je album openen',
@@ -73,7 +89,7 @@
     button.disabled = true;
     status.textContent = translate('Checking the connection…');
     // Do not discard working offline files if the server cannot be reached.
-    fetch('/api/health', { cache: 'no-store' }).then(function (response) {
+    fetch(base + 'api/health', { cache: 'no-store' }).then(function (response) {
       if (!response.ok) throw new Error('The server cannot be reached.');
       status.textContent = translate('Refreshing app files…');
       var unregister = Promise.resolve();
@@ -81,7 +97,7 @@
         unregister = navigator.serviceWorker.getRegistrations().then(function (registrations) {
           return Promise.all(registrations.map(function (registration) {
             var worker = registration.active || registration.waiting || registration.installing;
-            if (worker && new URL(worker.scriptURL).pathname === '/sw.js') return registration.unregister();
+            if (worker && new URL(worker.scriptURL).pathname === base + 'sw.js') return registration.unregister();
           }));
         });
       }

@@ -1,4 +1,4 @@
-import api from '../api'
+import api, { APP_BASE } from '../api'
 import { locale } from '../i18n'
 
 export function supportsPush() {
@@ -32,7 +32,7 @@ export async function detachPushOnLogout(token) {
     if (!subscription) return
     const endpoint = subscription.endpoint
     await subscription.unsubscribe()
-    await fetch('/api/notifications/push/subscribe', {
+    await fetch(`${APP_BASE}api/notifications/push/subscribe`, {
       method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ endpoint }), keepalive: true,
     })

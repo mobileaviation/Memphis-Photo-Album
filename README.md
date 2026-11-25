@@ -86,10 +86,12 @@ enabled in the same run:
 sudo bash deploy/deploy-linux.sh
 ```
 
-Re-run the same command to update an existing installation. The database, media,
-`.env`, VAPID key and operator overrides are preserved. See [DEPLOY.md](DEPLOY.md)
-for supported distributions, non-interactive options, certificate renewal,
-backups and troubleshooting.
+To mount the app below an existing nginx site instead, use
+`--path /photos`; the script adds a managed location to that site. Re-run the
+same command to update an existing installation. The database, media, `.env`,
+VAPID key and operator overrides are preserved. See [DEPLOY.md](DEPLOY.md) for
+supported distributions, non-interactive options, certificate renewal, sub-path
+details, backups and troubleshooting.
 
 ## Demo accounts — development only
 

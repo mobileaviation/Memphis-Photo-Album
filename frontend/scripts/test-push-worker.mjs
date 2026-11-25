@@ -35,3 +35,27 @@ handlers.notificationclick({ notification: { data: { url: 'https://evil.example/
 await pending
 assert.equal(opened, 'https://album.example/')
 console.log('PASS: push notification display, click navigation and external-link rejection.')
+
+// Sub-path deployment: the worker is served from /photos/ and must keep
+// notification URLs inside that scope.
+const subHandlers = {}
+let subShown
+let subOpened
+const subSelf = {
+  location: { origin: 'https://album.example' },
+  addEventListener(name, handler) { subHandlers[name] = handler },
+  registration: { scope: 'https://album.example/photos/', async showNotification(title, options) { subShown = { title, options } } },
+  clients: {
+    async matchAll() { return [] },
+    async openWindow(url) { subOpened = url },
+  },
+}
+vm.runInNewContext(fs.readFileSync(new URL('../public/push-events.js', import.meta.url), 'utf8'), { self: subSelf, URL })
+subHandlers.push({ data: { json: () => ({ url: '/album/3?notification=42' }) }, waitUntil(value) { pending = value } })
+await pending
+assert.equal(subShown.options.data.url, '/photos/album/3?notification=42')
+assert.equal(subShown.options.icon, 'https://album.example/photos/icons/icon-192.png')
+subHandlers.notificationclick({ notification: { data: subShown.options.data, close() {} }, waitUntil(value) { pending = value } })
+await pending
+assert.equal(subOpened, 'https://album.example/photos/album/3?notification=42')
+console.log('PASS: sub-path push notification scope.')

@@ -39,7 +39,12 @@ class BrandingTests(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             self.assertEqual(manifest["name"], "MeMenTos")
             self.assertEqual(manifest["short_name"], "MeMenTos")
-            self.assertEqual(manifest["id"], "/", "Keep the existing installed-app identity")
+            self.assertTrue(manifest["id"].startswith("/"))
+            self.assertTrue(manifest["id"].endswith("/"))
+            self.assertEqual(manifest["start_url"], manifest["id"])
+            self.assertEqual(manifest["scope"], manifest["id"])
+            for icon in manifest["icons"]:
+                self.assertFalse(icon["src"].startswith("/"), "Icons must resolve below the manifest")
 
 
 if __name__ == "__main__":

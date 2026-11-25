@@ -7,5 +7,6 @@ SCRIPT="$ROOT/deploy/deploy-linux.sh"
 
 bash -n "$SCRIPT"
 bash "$SCRIPT" --help >/dev/null
+bash "$SCRIPT" --help | grep -q -- '--path PATH'
 
 printf 'Deploy script checks passed.\n'

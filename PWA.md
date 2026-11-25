@@ -10,6 +10,12 @@ Forward `/`, `/api/`, `/sw.js`, `/manifest.webmanifest`, `/assets/` and `/icons/
 to the backend, preserving their paths. Do not cache `/api/` responses at the proxy.
 No separate mobile app store package is needed.
 
+For a sub-path deployment such as `/photos/`, build the frontend with
+`MEMENTOS_BASE_PATH=/photos/`, redirect `/photos` to `/photos/`, and forward
+`/photos/` to the backend after stripping that prefix. The service worker scope,
+manifest and asset URLs then stay under `/photos/`. A build targets one base
+path; serve it at either the root or the configured sub-path, not both.
+
 On Linux, `deploy/deploy-linux.sh` configures nginx and can obtain a Let's Encrypt
 certificate in the same run; see [DEPLOY.md](DEPLOY.md).
 

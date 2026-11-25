@@ -15,6 +15,9 @@ through `sudo`).
   deadsnakes PPA automatically.
 - Internet access to the Git repository, PyPI, npm and nodejs.org.
 - For HTTPS: a DNS name pointing at the server and inbound TCP port 80/443.
+- For a sub-path deployment (`--path /photos`): an existing enabled nginx site
+  for the selected hostname. The script adds a managed `location` block to that
+  site; it does not create a second server block for the same name.
 
 Package names are provided for Debian/Ubuntu, RHEL/Fedora/Rocky/Alma, Arch and
 openSUSE. The script uses the distribution package manager for nginx, MariaDB,
@@ -51,10 +54,17 @@ The interactive prompts are:
 3. **Administrator password** — only when the database is new. Leave it empty to
    generate a strong password, which is printed once at the end.
 
-The app is always served at the root of the selected URL(s). Sub-path deployments
-such as `https://example.com/photos/` are not supported. Use DNS names or IPv4
-addresses without a port; IPv6 literals are not accepted. Multiple base URLs are
-aliases for one app instance.
+By default the app is served at the root of the selected URL(s). Pass
+`--path /photos` to add it below an existing nginx site instead. In sub-path
+mode, select exactly one **existing** base URL; the script adds a managed
+`location` block to that site's server block. There is no `n` (new hostname)
+choice and no HTTPS prompt in this mode. The site's other aliases continue to
+work. The app itself always lives at the selected path, not at a deeper
+sub-path.
+
+Use DNS names or IPv4 addresses without a port; IPv6 literals are not accepted.
+Multiple base URLs are aliases for one app instance and are only supported for
+root deployments.
 
 If you set a custom `MEDIA_ROOT` in `backend/.env`, keep it outside `/home` and
 `/root`; the systemd unit uses `ProtectHome=true`.
@@ -67,15 +77,20 @@ If you set a custom `MEDIA_ROOT` in `backend/.env`, keep it outside `/home` and
   `/opt/mementos` (configurable).
 - Creates a Python virtual environment in `/opt/mementos/.venv` and installs
   `backend/requirements.txt`.
-- Runs `npm ci` and `npm run build` in `frontend/`.
+- Runs `npm ci` and `npm run build` in `frontend/`. The build uses the selected
+  base path, so PWA assets, API calls, routing and the service worker all stay
+  under that path.
 - Creates the MariaDB database `photoalbum` and application user
   `photoalbum_app`, with a generated password.
 - Writes `backend/.env` with a generated `SECRET_KEY`, database credentials,
   CORS origins, an absolute `MEDIA_ROOT` and a VAPID contact.
 - Creates tables, applies additive schema upgrades and seeds an empty database.
 - Installs the `mementos` systemd service and starts it on `127.0.0.1:8000`.
-- Writes and validates an nginx server block, then reloads nginx.
-- Optionally obtains and installs a Let's Encrypt certificate.
+- Root deployment: writes and validates a managed nginx server block, then
+  reloads nginx.
+- Sub-path deployment: writes a managed location snippet and adds a marked
+  `include` line to the existing nginx site, then validates and reloads nginx.
+- Optionally obtains and installs a Let's Encrypt certificate (root deployment).
 - Opens TCP 80/443 in `ufw` or `firewalld` when that firewall is active.
   Plain nftables/iptables rules and cloud-provider firewalls are not changed;
   open those ports yourself.
@@ -98,6 +113,23 @@ sudo bash deploy/deploy-linux.sh \
 Without `--tls`, the site is served over HTTP. Phone installation and push
 notifications require HTTPS.
 
+To add the app to an existing HTTPS site at `https://example.com/photos`:
+
+```bash
+sudo bash deploy/deploy-linux.sh \
+  --hostname example.com \
+  --path /photos \
+  --admin-password 'choose-a-strong-password' \
+  --yes
+```
+
+The existing site must already serve `example.com`. The script adds
+`location = /photos` and `location ^~ /photos/` to that site and proxies them to
+the backend. It does not run Certbot or modify the site's certificate settings.
+If the existing site is HTTP-only, the app is also served over HTTP; enable
+HTTPS for that site first. Pass `--tls` only after the site has an HTTPS server
+block.
+
 On a fresh database, `--yes` without `--admin-password` leaves the default
 `admin` / `Admin123!` login active; the script prints a warning. Pass a strong
 password or use the interactive prompt. A password passed on the command line can
@@ -112,6 +144,7 @@ Other useful options:
 --dir PATH          Installation directory (default: /opt/mementos)
 --user NAME         Service user (default: mementos)
 --port PORT         Local backend port (default: 8000)
+--path PATH         Add the app below an existing site, e.g. --path /photos
 --db-name NAME      MariaDB database (default: photoalbum)
 --db-user NAME      MariaDB user (default: photoalbum_app)
 --force-host        Allow a hostname already used by another nginx site
@@ -123,21 +156,66 @@ Run `sudo bash deploy/deploy-linux.sh --help` for the complete list.
 
 ## Existing base URLs and conflicts
 
-The base-URL menu is built from `nginx -T`, so it includes both
-`/etc/nginx/sites-enabled/` and `/etc/nginx/conf.d/`. Selecting an existing name
-does not modify the other site; it creates/updates the managed
-`mementos.conf` server block for that name.
+The base-URL menu is built from `nginx -T`, so it includes the distribution's
+site directories such as `/etc/nginx/sites-enabled/`, `/etc/nginx/conf.d/` and
+`/etc/nginx/vhosts.d/`. For a root deployment,
+selecting an existing name does not modify the other site; the script creates or
+updates the managed `mementos.conf` server block for that name. For a sub-path
+deployment, the selected name must already exist and the script adds a managed
+include to its site instead.
 
 If another enabled nginx site already uses the same `server_name`, nginx would
 ignore one of the blocks. The script warns and asks before continuing, and
 refuses in non-interactive mode. Use `--force-host` only after removing or
-renaming the conflicting site.
+renaming the conflicting site. `--force-host` does not apply to sub-path
+deployments.
+
+## Sub-path deployment
+
+Use `--path /photos` (or another URL path) to mount the app below an existing
+site. The path is added to the selected existing base URL, for example
+`https://example.com/photos`. The selected site keeps ownership of its root,
+certificate, redirects and other locations.
+
+A root deployment and a sub-path deployment cannot be active at the same time,
+because the frontend is built for one base path. Remove an enabled
+`mementos.conf` root site first; the script aborts if it finds one.
+
+The script:
+
+- builds the frontend with `MEMENTOS_BASE_PATH=/photos/`, so the Vue router,
+  API client, media URLs, manifest, service worker and assets all use the
+  sub-path;
+- writes `/etc/nginx/snippets/mementos-location.conf` with the managed
+  `location` blocks and a long-lived cache rule for `/photos/assets/`;
+- inserts a marked `include` line after the matching `server_name` in the
+  existing site's HTTPS server block (or HTTP if the site has no HTTPS block);
+- validates the full nginx configuration and restores the site file if nginx
+  rejects it;
+- stores the target site in `/etc/nginx/mementos-subpath.state` so later runs
+  can move or remove the include safely.
+
+The existing site must be enabled and must have a `server_name` matching the
+selected host. Wildcard entries such as `.example.com` are not treated as exact
+matches; use a site that names the host exactly. If HTTP and HTTPS are split
+across files, the single HTTPS file is used; the site's HTTP block should already
+redirect to HTTPS. If several files match the same host, the script stops and
+asks for a host that belongs to one site. If the site already defines a
+conflicting `location` for the chosen path, nginx validation fails and the script
+restores the previous files. Remove or rename that location first.
+
+Re-running with the same `--path` updates the snippet and is idempotent. Running
+without `--path` removes the managed include and snippet before applying a root
+deployment; the existing site itself is left in place. Running with a different
+`--path` removes the old include and adds the new one.
 
 ## Updates
 
 Re-run the script. It stops the service, fetches the selected branch, resets the
-checkout to that branch, reinstalls Python/npm dependencies, rebuilds the frontend,
-re-applies schema upgrades, restarts the service and rewrites the nginx config.
+checkout to that branch, reinstalls Python/npm dependencies, rebuilds the frontend
+for the selected path, re-applies schema upgrades, restarts the service and
+rewrites the nginx configuration. For a sub-path deployment it rewrites the
+managed snippet and the marked include in the existing site.
 
 Preserved across updates:
 
@@ -150,8 +228,9 @@ Preserved across updates:
   and `PIWIGO_MEDIA_HOSTS`
 
 Managed by the script and rewritten on each run: `DB_*`, `SECRET_KEY`,
-`CORS_ORIGINS`, `APP_NAME`, `VAPID_SUBJECT` (only if missing) and the nginx
-configuration. If `MEDIA_ROOT` is set in `.env`, that path is kept.
+`CORS_ORIGINS`, `APP_NAME`, `VAPID_SUBJECT` (only if missing), the nginx
+configuration and, for sub-path deployments, the managed snippet and marked
+include line. If `MEDIA_ROOT` is set in `.env`, that path is kept.
 
 Because the script uses `git reset --hard` and `git clean -fd`, do not keep
 uncommitted code changes in the deployment directory. Local `.env`, media, the
@@ -185,6 +264,10 @@ Existing certificates are reused. Adding a new alias to an existing certificate
 uses `--expand`. Certbot's own account/email settings are stored under
 `/etc/letsencrypt/`; keep that directory in server backups.
 
+Sub-path deployments never run Certbot. They inherit the existing site's scheme
+and certificate; `--tls` is rejected if that site is HTTP-only, and `--no-tls`
+does not downgrade an already-HTTPS site.
+
 ## Database
 
 The script manages a local MariaDB instance and creates:
@@ -211,6 +294,8 @@ Back up at least:
 - `backend/.env`
 - `backend/media/` (or the configured `MEDIA_ROOT`)
 - `backend/.vapid-private.pem`
+- nginx site backups in `/var/backups/mementos/nginx` (the script keeps the latest
+  five per edited file)
 
 The VAPID key must remain stable; regenerating it invalidates existing push
 subscriptions. Media files and the database must be backed up together for a
@@ -267,19 +352,58 @@ Common issues:
 - **Piwigo on a LAN host is rejected** — add the exact hostname/IP to
   `PIWIGO_ALLOWED_HOSTS` in `backend/.env` and restart the service.
 - **New base URL does not load** — confirm the DNS record and that
-  `/etc/nginx/sites-enabled/mementos.conf` (Debian) or
+  `/etc/nginx/sites-enabled/mementos.conf` (Debian),
+  `/etc/nginx/vhosts.d/mementos.conf` (openSUSE) or
   `/etc/nginx/conf.d/mementos.conf` is included by `nginx.conf`.
+- **Sub-path returns the other site's page** — the managed `include` may be
+  missing or in the wrong server block. Check
+  `/etc/nginx/mementos-subpath.state`, run `nginx -T` and look for
+  `/etc/nginx/snippets/mementos-location.conf`.
+- **Sub-path deployment says the host has no existing site** — create and enable
+  the nginx site for that hostname first, or use `--path /` for a root
+  deployment.
+- **Sub-path deployment says a root deployment is enabled** — remove
+  `/etc/nginx/sites-enabled/mementos.conf`, `/etc/nginx/conf.d/mementos.conf`
+  or `/etc/nginx/vhosts.d/mementos.conf` first. A root and a sub-path
+  deployment cannot share one frontend build.
+- **Sub-path deployment fails with a duplicate location** — the existing site
+  already defines a location for the chosen path. Remove or rename it, then
+  re-run; the script restores the site file when validation fails.
 
 ## Uninstall
+
+Stop and remove the service first:
 
 ```bash
 sudo systemctl disable --now mementos
 sudo rm -f /etc/systemd/system/mementos.service
 sudo systemctl daemon-reload
+```
 
+For a root deployment, remove the managed server block and reload nginx:
+
+```bash
 sudo rm -f /etc/nginx/sites-enabled/mementos.conf \
            /etc/nginx/sites-available/mementos.conf \
+           /etc/nginx/vhosts.d/mementos.conf \
            /etc/nginx/conf.d/mementos.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+For a sub-path deployment, **remove the marked block from the existing site
+first**. Do not delete the snippet while the include line remains:
+
+```nginx
+# BEGIN MeMenTos subpath
+include /etc/nginx/snippets/mementos-location.conf;
+# END MeMenTos subpath
+```
+
+Then remove the snippet and state file and reload nginx:
+
+```bash
+sudo rm -f /etc/nginx/snippets/mementos-location.conf \
+           /etc/nginx/mementos-subpath.state
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
