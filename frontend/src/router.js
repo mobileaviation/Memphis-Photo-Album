@@ -5,6 +5,12 @@ import { locale, t } from './i18n'
 
 const routes = [
   {
+    path: '/activate',
+    name: 'activate',
+    component: () => import('./views/ActivateView.vue'),
+    meta: { public: true, title: 'Activate account' },
+  },
+  {
     path: '/login',
     name: 'login',
     component: () => import('./views/LoginView.vue'),

@@ -1154,6 +1154,8 @@ write_env_file() {
   MEMENTOS_CORS_ORIGINS="$cors" \
   MEMENTOS_MEDIA_ROOT="$MEDIA_PATH" \
   MEMENTOS_VAPID_SUBJECT="$existing_vapid" \
+  MEMENTOS_PUBLIC_BASE_URL="${PUBLIC_SCHEME}://${PRIMARY}${BASE_PATH%/}" \
+  MEMENTOS_MAIL_REPLY_TO="mementos@${PRIMARY}" \
   "$PYTHON_BIN" - <<'PY'
 import os
 import pathlib
@@ -1178,6 +1180,8 @@ updates = {
     "SECRET_KEY": os.environ["MEMENTOS_SECRET_KEY"],
     "CORS_ORIGINS": os.environ["MEMENTOS_CORS_ORIGINS"],
     "VAPID_SUBJECT": os.environ["MEMENTOS_VAPID_SUBJECT"],
+    "PUBLIC_BASE_URL": os.environ["MEMENTOS_PUBLIC_BASE_URL"],
+    "MAIL_REPLY_TO": os.environ["MEMENTOS_MAIL_REPLY_TO"],
 }
 
 # Keep existing operator overrides; only fill in defaults that are missing.
@@ -1187,6 +1191,11 @@ defaults = {
     "MAX_UPLOAD_MB": "30",
     "MAX_VIDEO_UPLOAD_MB": "200",
     "MAX_VIDEO_DURATION_SECONDS": "600",
+    "SMTP_HOST": "",
+    "SMTP_PORT": "587",
+    "SMTP_SECURITY": "starttls",
+    "SMTP_USERNAME": "",
+    "SMTP_PASSWORD": "",
 }
 for key, value in defaults.items():
     if key not in existing:
@@ -2074,6 +2083,12 @@ main() {
   write_systemd_unit
   wait_for_backend || die "The backend did not become healthy. See: journalctl -u mementos -n 80"
   configure_nginx_and_tls
+
+  # Certificate issuance can fall back to HTTP. Persist the actual public URL
+  # (including a sub-path) and reload settings before any invitations are sent.
+  write_env_file
+  systemctl restart mementos.service
+  wait_for_backend || die "The backend did not restart. See: journalctl -u mementos -n 80"
 
   print_summary
 }

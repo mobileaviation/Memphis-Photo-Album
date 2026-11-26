@@ -18,6 +18,8 @@ def user_out(user: User) -> UserOut:
         album_id=user.album_id,
         album_name=user.album.name if user.album else None,
         is_active=user.is_active,
+        invitation_pending=bool(user.activation_token_hash),
+        activation_expires_at=user.activation_expires_at,
         created_at=user.created_at,
         last_login_at=user.last_login_at,
     )

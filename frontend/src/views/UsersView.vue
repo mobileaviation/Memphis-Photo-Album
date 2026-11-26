@@ -23,6 +23,7 @@ const modalOpen = ref(false)
 const editing = ref(null)
 const deleteTarget = ref(null)
 const deleting = ref(false)
+const resending = ref(null)
 
 const filtered = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -85,6 +86,20 @@ function toggleActive(user) {
       load()
     })
     .catch((error) => toast.error(apiError(error)))
+}
+
+async function resendInvitation(user) {
+  resending.value = user.id
+  try {
+    const { data } = await api.post(`/users/${user.id}/invitation`)
+    if (data.mail_sent) toast.success('Invitation e-mail sent. The new link is valid for 5 days.')
+    else toast.error(data.detail)
+    await load()
+  } catch (error) {
+    toast.error(apiError(error))
+  } finally {
+    resending.value = null
+  }
 }
 
 function confirmDelete() {
@@ -194,7 +209,7 @@ onMounted(load)
           v-for="user in filtered"
           :key="user.id"
           class="user-row"
-          :class="{ 'is-self': isSelf(user), 'is-disabled': !user.is_active }"
+          :class="{ 'is-self': isSelf(user), 'is-disabled': !user.is_active && !user.invitation_pending }"
         >
           <div class="user-cell user-cell--person">
             <span class="avatar avatar--lg" :class="`avatar--${user.role}`">{{ initials(user.display_name) }}</span>
@@ -223,7 +238,14 @@ onMounted(load)
 
           <div class="user-cell">
             <span class="status-dot" :class="{ 'is-active': user.is_active }"></span>
-            <span>{{ $t(user.is_active ? 'Active' : 'Disabled') }}</span>
+            <span>{{ $t(user.invitation_pending ? 'Awaiting activation' : user.is_active ? 'Active' : 'Disabled') }}</span>
+            <button
+              v-if="user.invitation_pending"
+              class="user-action link-btn"
+              type="button"
+              :disabled="resending !== null"
+              @click="resendInvitation(user)"
+            >{{ $t(resending === user.id ? 'Sending invitation...' : 'Resend invitation') }}</button>
             <button
               v-if="user.is_active && !isSelf(user)"
               class="user-action link-btn"
@@ -233,7 +255,7 @@ onMounted(load)
               {{ $t('Disable') }}
             </button>
             <button
-              v-if="!user.is_active && !isSelf(user)"
+              v-if="!user.is_active && !user.invitation_pending && !isSelf(user)"
               class="user-action link-btn"
               type="button"
               @click="toggleActive(user)"
@@ -379,7 +401,7 @@ onMounted(load)
 .user-row {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(300px, 1.4fr) 110px minmax(140px, 1fr) 100px 90px;
+  grid-template-columns: minmax(240px, 1.4fr) 110px minmax(120px, 1fr) minmax(160px, 1fr) 90px;
   padding: 12px 8px;
 }
 
@@ -414,6 +436,8 @@ onMounted(load)
   font-weight: 600;
   color: var(--ink);
 }
+
+.user-cell:nth-child(4) { flex-wrap: wrap; }
 
 .user-cell--person {
   gap: 12px;

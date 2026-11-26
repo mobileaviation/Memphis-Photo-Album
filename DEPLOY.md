@@ -1,5 +1,43 @@
 # Linux server deployment
 
+## Account activation e-mail
+
+New accounts created by administrators start inactive. MeMenTos sends an
+invitation so the recipient can activate the account and choose a password.
+Links are single-use and expire after **5 days**. Administrators can use
+**Resend invitation** in People to issue a new link; the previous link stops
+working. After activation, a dedicated **Install app** offer appears, including
+iPhone/iPad and browser-menu instructions when a native prompt is unavailable.
+
+Configure an SMTP relay in `/opt/mementos/backend/.env`:
+
+```dotenv
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USERNAME=your-smtp-user
+SMTP_PASSWORD=your-smtp-password
+# Optional: use the sender authorized by your SMTP provider.
+MAIL_FROM=MeMenTos <mementos@example.com>
+```
+
+Use `SMTP_SECURITY=ssl` with port 465 for implicit TLS, or `none` only for a
+trusted local relay. Configure SPF/DKIM with your mail provider as appropriate.
+Then run `sudo systemctl restart mementos`. SMTP credentials are preserved on
+deployment updates and must never be committed.
+
+The deploy script sets `PUBLIC_BASE_URL` to the actual public URL, including
+subfolders (for example `https://example.com/photos`), and sets the reply address
+to `mementos@example.com`. The hostname is used without protocol, port or path.
+For multiple hostnames, invitations use the primary deployment hostname.
+Manual installations must set `PUBLIC_BASE_URL` themselves. Use HTTPS in
+production; PWA installation also requires HTTPS (except localhost).
+
+If mail is missing or delivery fails, the admin is explicitly warned. The account
+remains inactive and can be retried with **Resend invitation** after fixing SMTP.
+The app does not log or return activation secrets. Changing a pending user's
+e-mail invalidates the old link; resend the invitation to the new address.
+
 `deploy/deploy-linux.sh` installs and updates MeMenTos on a Linux server from the
 public Git repository. It provisions the system packages, Python environment,
 frontend build, MariaDB database, systemd service and nginx reverse proxy.

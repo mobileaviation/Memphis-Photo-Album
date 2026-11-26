@@ -6,6 +6,9 @@ Vue 3, Vite, FastAPI, SQLAlchemy and MariaDB.
 ## Features
 
 - Administrators manage albums and users.
+- New users receive a single-use, 5-day activation invitation to choose their
+  password, followed by an offer to install the PWA. Configure SMTP and
+  `PUBLIC_BASE_URL` in `backend/.env` (see [deployment mail settings](DEPLOY.md#account-activation-e-mail)).
 - Members organize categories and photos in their assigned album; viewers browse
   that album without edit access.
 - Folder-style category navigation, photo upload, bulk operations and a swipeable

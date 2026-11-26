@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from sqlalchemy.engine import URL
@@ -21,6 +22,15 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _public_base_url() -> str:
+    return os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+
+
+def _mail_domain(public_base_url: str) -> str:
+    host = urlparse(public_base_url).hostname if public_base_url else ""
+    return host or "localhost"
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str
@@ -32,6 +42,15 @@ class Settings:
     app_name: str
     max_video_upload_mb: int = 200
     max_video_duration_seconds: int = 600
+    public_base_url: str = ""
+    mail_from: str = ""
+    mail_reply_to: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: str = "starttls"
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_timeout_seconds: int = 15
 
 
 def _build_database_url() -> str:
@@ -64,6 +83,8 @@ def get_settings() -> Settings:
             ).split(",")
             if o.strip()
         )
+        public_base_url = _public_base_url()
+        mail_domain = _mail_domain(public_base_url)
         _settings = Settings(
             database_url=_build_database_url(),
             secret_key=os.getenv("SECRET_KEY", "change-me-in-production"),
@@ -74,6 +95,15 @@ def get_settings() -> Settings:
             app_name=os.getenv("APP_NAME", "MeMenTos"),
             max_video_upload_mb=max(1, _int("MAX_VIDEO_UPLOAD_MB", 200)),
             max_video_duration_seconds=max(1, _int("MAX_VIDEO_DURATION_SECONDS", 600)),
+            public_base_url=public_base_url,
+            mail_from=os.getenv("MAIL_FROM", f"MeMenTos <mementos@{mail_domain}>").strip(),
+            mail_reply_to=os.getenv("MAIL_REPLY_TO", f"mementos@{mail_domain}").strip(),
+            smtp_host=os.getenv("SMTP_HOST", "").strip(),
+            smtp_port=max(1, _int("SMTP_PORT", 587)),
+            smtp_security=os.getenv("SMTP_SECURITY", "starttls").strip().lower() or "starttls",
+            smtp_username=os.getenv("SMTP_USERNAME", "").strip(),
+            smtp_password=os.getenv("SMTP_PASSWORD", ""),
+            smtp_timeout_seconds=max(3, _int("SMTP_TIMEOUT_SECONDS", 15)),
         )
     return _settings
 

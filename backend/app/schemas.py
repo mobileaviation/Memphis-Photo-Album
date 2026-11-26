@@ -33,6 +33,8 @@ class UserOut(ORMModel):
     album_id: int | None = None
     album_name: str | None = None
     is_active: bool
+    invitation_pending: bool = False
+    activation_expires_at: datetime | None = None
     created_at: datetime | None = None
     last_login_at: datetime | None = None
 
@@ -45,12 +47,31 @@ class TokenOut(BaseModel):
 
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
-    email: str | None = Field(default=None, max_length=255)
+    email: str = Field(min_length=3, max_length=255)
     display_name: str = Field(min_length=1, max_length=120)
-    password: str = Field(min_length=8, max_length=200)
     role: Role = "viewer"
     album_id: int | None = None
-    is_active: bool = True
+
+
+class UserInviteOut(BaseModel):
+    user: UserOut
+    mail_sent: bool = True
+    detail: str = "Invitation e-mail sent."
+
+
+class ActivationInfoOut(BaseModel):
+    username: str
+    display_name: str
+    email: str | None = None
+    expires_at: datetime | None = None
+
+
+class ActivationTokenIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+class ActivationIn(ActivationTokenIn):
+    password: str = Field(min_length=8, max_length=200)
 
 
 class UserUpdate(BaseModel):

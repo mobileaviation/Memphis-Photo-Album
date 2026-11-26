@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+import secrets
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_
@@ -8,9 +10,10 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import require_admin
+from ..mail import MailDeliveryError, MailNotConfigured, send_activation_email
 from ..models import Album, Category, Photo, User
-from ..schemas import MessageOut, UserCreate, UserOut, UserUpdate
-from ..security import hash_password
+from ..schemas import MessageOut, UserCreate, UserInviteOut, UserOut, UserUpdate
+from ..security import create_activation_token, hash_activation_token, hash_password
 from ..serializers import user_out
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -44,6 +47,20 @@ def _check_album(db: Session, album_id: int | None) -> int | None:
     return album_id
 
 
+def _activation_expiry() -> datetime:
+    return datetime.utcnow() + timedelta(days=5)
+
+
+def _send_invitation(user: User, token: str) -> tuple[bool, str]:
+    try:
+        send_activation_email(user, token)
+        return True, "Invitation e-mail sent."
+    except MailNotConfigured as exc:
+        return False, str(exc)
+    except MailDeliveryError as exc:
+        return False, str(exc)
+
+
 @router.get("", response_model=list[UserOut])
 def list_users(
     q: str | None = Query(default=None, max_length=120),
@@ -70,12 +87,12 @@ def list_users(
     return [user_out(user) for user in users]
 
 
-@router.post("", response_model=UserOut, status_code=201)
+@router.post("", response_model=UserInviteOut, status_code=201)
 def create_user(
     payload: UserCreate,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
-) -> UserOut:
+) -> UserInviteOut:
     username = payload.username.strip()
     existing = (
         db.query(User).filter(func.lower(User.username) == username.lower()).first()
@@ -84,10 +101,14 @@ def create_user(
         raise HTTPException(status_code=409, detail="That username is already taken.")
 
     email = _validate_email(payload.email)
-    if email:
-        duplicate = db.query(User).filter(func.lower(User.email) == email.lower()).first()
-        if duplicate:
-            raise HTTPException(status_code=409, detail="That e-mail address is already in use.")
+    if not email:
+        raise HTTPException(
+            status_code=400,
+            detail="An e-mail address is required to send the invitation.",
+        )
+    duplicate = db.query(User).filter(func.lower(User.email) == email.lower()).first()
+    if duplicate:
+        raise HTTPException(status_code=409, detail="That e-mail address is already in use.")
 
     album_id = payload.album_id
     if payload.role == "admin":
@@ -100,19 +121,50 @@ def create_user(
             )
         _check_album(db, album_id)
 
+    token = create_activation_token()
     user = User(
         username=username,
         email=email,
         display_name=payload.display_name.strip(),
-        password_hash=hash_password(payload.password),
+        password_hash=hash_password(secrets.token_urlsafe(32)),
         role=payload.role,
         album_id=album_id,
-        is_active=payload.is_active,
+        is_active=False,
+        activation_token_hash=hash_activation_token(token),
+        activation_expires_at=_activation_expiry(),
     )
     db.add(user)
     db.commit()
     db.refresh(user)
-    return user_out(user)
+    mail_sent, detail = _send_invitation(user, token)
+    return UserInviteOut(user=user_out(user), mail_sent=mail_sent, detail=detail)
+
+
+@router.post("/{user_id}/invitation", response_model=UserInviteOut)
+def resend_invitation(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> UserInviteOut:
+    user = db.query(User).filter(User.id == user_id).with_for_update().first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if user.is_active or not user.activation_token_hash:
+        raise HTTPException(status_code=400, detail="This account is not waiting for activation.")
+    if not user.email:
+        raise HTTPException(
+            status_code=400,
+            detail="Add an e-mail address before sending an invitation.",
+        )
+
+    token = create_activation_token()
+    user.activation_token_hash = hash_activation_token(token)
+    user.activation_expires_at = _activation_expiry()
+    user.is_active = False
+    db.commit()
+    db.refresh(user)
+    mail_sent, detail = _send_invitation(user, token)
+    return UserInviteOut(user=user_out(user), mail_sent=mail_sent, detail=detail)
 
 
 @router.patch("/{user_id}", response_model=UserOut)
@@ -136,9 +188,19 @@ def update_user(
             )
             if duplicate:
                 raise HTTPException(status_code=409, detail="That e-mail address is already in use.")
+        if user.activation_token_hash and email != user.email:
+            if not email:
+                raise HTTPException(status_code=400, detail="An e-mail address is required to send the invitation.")
+            # A link mailed to the previous address must no longer activate it.
+            user.activation_expires_at = datetime.utcnow()
         user.email = email
     if payload.display_name is not None:
         user.display_name = payload.display_name.strip()
+    if user.activation_token_hash and (payload.password or payload.is_active is True):
+        raise HTTPException(
+            status_code=400,
+            detail="This account is waiting for activation. Resend the invitation.",
+        )
     if payload.password:
         user.password_hash = hash_password(payload.password)
 
@@ -151,7 +213,7 @@ def update_user(
         if not new_active:
             raise HTTPException(status_code=400, detail="You cannot disable your own account.")
 
-    if user.role == "admin" and (new_role != "admin" or not new_active):
+    if user.role == "admin" and user.is_active and (new_role != "admin" or not new_active):
         if _active_admin_count(db, exclude_id=user.id) < 1:
             raise HTTPException(
                 status_code=400, detail="At least one active administrator must remain."
@@ -188,7 +250,7 @@ def delete_user(
         raise HTTPException(status_code=404, detail="User not found.")
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail="You cannot delete your own account.")
-    if user.role == "admin" and _active_admin_count(db, exclude_id=user.id) < 1:
+    if user.role == "admin" and user.is_active and _active_admin_count(db, exclude_id=user.id) < 1:
         raise HTTPException(status_code=400, detail="At least one active administrator must remain.")
 
     db.query(Photo).filter(Photo.uploaded_by == user.id).update(

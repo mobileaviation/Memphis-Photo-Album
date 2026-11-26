@@ -69,13 +69,13 @@ async function save() {
     toast.error('Please enter a display name.')
     return
   }
+  if ((!isEdit.value || props.user?.invitation_pending || form.email.trim()) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) {
+    toast.error('Please enter a valid e-mail address.')
+    return
+  }
   if (!isEdit.value) {
     if (!/^[A-Za-z0-9_.-]{3,64}$/.test(form.username.trim())) {
       toast.error('Usernames need 3–64 characters: letters, numbers, dot, dash or underscore.')
-      return
-    }
-    if (form.password.length < 8) {
-      toast.error('Choose a password of at least 8 characters.')
       return
     }
   } else if (form.password && form.password.length < 8) {
@@ -94,20 +94,25 @@ async function save() {
       email: form.email.trim() || null,
       role: form.role,
       album_id: form.role === 'admin' ? null : Number(form.albumId),
-      is_active: form.isActive,
     }
-    if (form.password) payload.password = form.password
 
     if (isEdit.value) {
+      if (!props.user.invitation_pending) {
+        payload.is_active = form.isActive
+        if (form.password) payload.password = form.password
+      }
       await api.patch(`/users/${props.user.id}`, payload)
       toast.success('Account updated.')
     } else {
-      await api.post('/users', {
+      const { data } = await api.post('/users', {
         ...payload,
         username: form.username.trim(),
-        password: form.password,
       })
-      toast.success('Account created.')
+      if (data.mail_sent) toast.success('Account created. Invitation e-mail sent; the link is valid for 5 days.')
+      else {
+        toast.info('Account created, but the invitation was not sent. Correct the mail settings, then resend the invitation.')
+        toast.error(data.detail)
+      }
     }
     emit('saved')
     emit('close')
@@ -123,7 +128,7 @@ async function save() {
   <BaseModal
     :open="open"
     :title="isEdit ? 'Edit account' : 'Add a person'"
-    :subtitle="isEdit ? `@${user?.username}` : 'Create a login and give it the right level of access.'"
+    :subtitle="isEdit ? `@${user?.username}` : 'Invite someone to activate their account and choose a password.'"
     @close="emit('close')"
   >
     <form class="stack" @submit.prevent="save">
@@ -155,7 +160,7 @@ async function save() {
         </div>
 
         <div class="field span-2">
-          <label for="user-email">{{ $t('E-mail') }} <span class="optional">{{ $t('(optional)') }}</span></label>
+          <label for="user-email">{{ $t('E-mail') }} <span v-if="isEdit && !user?.invitation_pending" class="optional">{{ $t('(optional)') }}</span></label>
           <input
             id="user-email"
             v-model="form.email"
@@ -163,6 +168,7 @@ async function save() {
             type="email"
             maxlength="255"
             placeholder="alex@example.com"
+            :required="!isEdit || user?.invitation_pending"
           />
         </div>
 
@@ -195,7 +201,7 @@ async function save() {
           <span>{{ $t(roleHelp) }}</span>
         </div>
 
-        <div class="field span-2">
+        <div v-if="isEdit && !user?.invitation_pending" class="field span-2">
           <label for="user-password">
             {{ $t(isEdit ? 'New password' : 'Password') }}
             <span v-if="isEdit" class="optional">{{ $t('(leave blank to keep current)') }}</span>
@@ -214,7 +220,11 @@ async function save() {
         </div>
       </div>
 
-      <label class="checkbox">
+      <p v-if="!isEdit || user?.invitation_pending" class="alert alert--info">
+        {{ $t('The user receives an e-mail to activate the account and choose a password. The link is valid for 5 days.') }}
+      </p>
+
+      <label v-else class="checkbox">
         <input v-model="form.isActive" type="checkbox" :disabled="isSelf" />
         {{ $t('Account is active and can sign in') }}
       </label>
@@ -229,7 +239,7 @@ async function save() {
       <button class="btn btn--primary" type="button" :disabled="saving" @click="save">
         <span v-if="saving" class="spinner spinner--small"></span>
         <Icon v-else name="check" :size="18" />
-        {{ $t(isEdit ? 'Save changes' : 'Create account') }}
+        {{ $t(isEdit ? 'Save changes' : 'Send invitation') }}
       </button>
     </template>
   </BaseModal>

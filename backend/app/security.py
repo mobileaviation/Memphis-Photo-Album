@@ -43,6 +43,14 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
+def create_activation_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_activation_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def create_access_token(user_id: int, role: str, expires_minutes: int | None = None) -> str:
     now = int(time.time())
     minutes = expires_minutes or settings.token_expire_minutes

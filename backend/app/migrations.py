@@ -28,3 +28,13 @@ def upgrade_schema(engine: Engine) -> None:
         if "locale" not in subscription_columns:
             with engine.begin() as connection:
                 connection.execute(text("ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS locale VARCHAR(2) NOT NULL DEFAULT 'en'"))
+    if inspector.has_table("users"):
+        user_columns = {column["name"] for column in inspector.get_columns("users")}
+        user_indexes = {index["name"] for index in inspector.get_indexes("users")}
+        with engine.begin() as connection:
+            if "activation_token_hash" not in user_columns:
+                connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS activation_token_hash VARCHAR(64) NULL"))
+            if "activation_expires_at" not in user_columns:
+                connection.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS activation_expires_at DATETIME NULL"))
+            if "ix_users_activation_token_hash" not in user_indexes:
+                connection.execute(text("CREATE INDEX ix_users_activation_token_hash ON users (activation_token_hash)"))
