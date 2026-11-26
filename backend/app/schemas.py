@@ -95,6 +95,11 @@ class AlbumUpdate(BaseModel):
 
 
 # ------------------------------------------------------------------ categories
+class CategoryPreviewPhoto(BaseModel):
+    id: int
+    version: str | None = None
+
+
 class CategoryOut(BaseModel):
     id: int
     album_id: int
@@ -104,6 +109,7 @@ class CategoryOut(BaseModel):
     sort_order: int = 0
     photo_count: int = 0
     total_photos: int = 0
+    preview_photos: list[CategoryPreviewPhoto] = Field(default_factory=list)
     children: list["CategoryOut"] = Field(default_factory=list)
 
 

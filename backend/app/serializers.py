@@ -5,7 +5,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .models import Album, Category, Photo, User
-from .schemas import AlbumOut, CategoryOut, PhotoOut, UserOut
+from .schemas import AlbumOut, CategoryOut, CategoryPreviewPhoto, PhotoOut, UserOut
 
 
 def user_out(user: User) -> UserOut:
@@ -91,6 +91,7 @@ def album_out(db: Session, album: Album) -> AlbumOut:
 
 
 def build_category_tree(db: Session, album_id: int) -> list[CategoryOut]:
+    preview_limit = 3
     categories = (
         db.query(Category)
         .filter(Category.album_id == album_id)
@@ -104,6 +105,36 @@ def build_category_tree(db: Session, album_id: int) -> list[CategoryOut]:
         .all()
     )
 
+    ranked = (
+        db.query(
+            Photo.category_id.label("category_id"),
+            Photo.id.label("photo_id"),
+            Photo.updated_at.label("updated_at"),
+            func.row_number()
+            .over(
+                partition_by=Photo.category_id,
+                order_by=(Photo.created_at.desc(), Photo.id.desc()),
+            )
+            .label("preview_rank"),
+        )
+        .filter(Photo.album_id == album_id, Photo.category_id.isnot(None))
+        .subquery()
+    )
+    preview_rows = (
+        db.query(ranked.c.category_id, ranked.c.photo_id, ranked.c.updated_at)
+        .filter(ranked.c.preview_rank <= preview_limit)
+        .order_by(ranked.c.category_id.asc(), ranked.c.preview_rank.asc())
+        .all()
+    )
+    previews_by_category: dict[int, list[CategoryPreviewPhoto]] = {}
+    for category_id, photo_id, updated_at in preview_rows:
+        previews_by_category.setdefault(category_id, []).append(
+            CategoryPreviewPhoto(
+                id=photo_id,
+                version=str(int(updated_at.timestamp())) if updated_at else None,
+            )
+        )
+
     nodes: dict[int, CategoryOut] = {}
     for category in categories:
         nodes[category.id] = CategoryOut(
@@ -115,6 +146,7 @@ def build_category_tree(db: Session, album_id: int) -> list[CategoryOut]:
             sort_order=category.sort_order,
             photo_count=int(counts.get(category.id, 0)),
             total_photos=0,
+            preview_photos=list(previews_by_category.get(category.id, [])),
             children=[],
         )
 
@@ -128,9 +160,15 @@ def build_category_tree(db: Session, album_id: int) -> list[CategoryOut]:
 
     def accumulate(node: CategoryOut) -> int:
         total = node.photo_count
+        node_previews = list(node.preview_photos)
         for child in node.children:
             total += accumulate(child)
+            if len(node_previews) < preview_limit:
+                node_previews.extend(
+                    child.preview_photos[: preview_limit - len(node_previews)]
+                )
         node.total_photos = total
+        node.preview_photos = node_previews[:preview_limit]
         return total
 
     for root in roots:
