@@ -21,6 +21,7 @@ const detailsOpen = ref(false)
 const imageLoading = ref(true)
 const imageFailed = ref(false)
 const panel = ref(null)
+const imageViewport = ref(null)
 const slideDirection = ref('next')
 const sliding = ref(false)
 const motionPlaying = ref(false)
@@ -146,6 +147,7 @@ watch(
       lastActive = document.activeElement
       lockScroll(scrollOwner)
       await nextTick()
+      if (imageViewport.value) imageViewport.value.scrollTop = 0
       panel.value?.focus()
       preload()
     } else {
@@ -161,6 +163,7 @@ watch(
 watch(index, () => {
   imageLoading.value = true
   imageFailed.value = false
+  if (imageViewport.value) imageViewport.value.scrollTop = 0
   preload()
 })
 
@@ -248,6 +251,7 @@ onBeforeUnmount(() => {
             </button>
 
             <div
+              ref="imageViewport"
               class="lightbox__image"
               @touchstart.passive="onTouchStart"
               @touchend.passive="onTouchEnd"
@@ -486,8 +490,21 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(255, 255, 255, 0.38) transparent;
+  scrollbar-width: thin;
   touch-action: pan-y pinch-zoom;
+}
+
+.lightbox__image::-webkit-scrollbar {
+  width: 10px;
+}
+
+.lightbox__image::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.38);
 }
 
 .lightbox__slide {
