@@ -61,6 +61,8 @@ class UserInviteOut(BaseModel):
 
 class TestMailIn(BaseModel):
     email: str = Field(min_length=3, max_length=255)
+    include_links: bool = True
+    plain_text: bool = False
 
 
 class TestMailOut(BaseModel):

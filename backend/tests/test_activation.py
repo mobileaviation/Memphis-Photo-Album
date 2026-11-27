@@ -179,7 +179,7 @@ class ActivationTests(unittest.TestCase):
     def test_test_mail_endpoint_validates_address_and_returns_diagnostics(self):
         with patch('app.routers.users.send_test_email') as send:
             result = test_mail(TestMailIn(email=' admin@example.com '), self.admin)
-        send.assert_called_once_with('admin@example.com')
+        send.assert_called_once_with('admin@example.com', include_links=True, plain_text=False)
         self.assertTrue(result.mail_sent)
         self.assertEqual(result.detail, 'Test e-mail sent.')
 
@@ -227,6 +227,32 @@ class MailTests(unittest.TestCase):
         self.assertEqual(message['To'], 'alex@example.com')
         self.assertIn('5 days', message.get_body(preferencelist=('plain',)).get_content())
         self.assertIn('&lt;Alex&gt;', message.get_body(preferencelist=('html',)).get_content())
+
+    def test_test_mail_endpoint_passes_format_options(self):
+        with patch('app.routers.users.send_test_email') as send:
+            result = test_mail(TestMailIn(
+                email='admin@example.com', include_links=False, plain_text=True,
+            ), self.user)
+        self.assertTrue(result.mail_sent)
+        send.assert_called_once_with('admin@example.com', include_links=False, plain_text=True)
+
+    def test_test_message_format_and_link_options(self):
+        for include_links in (True, False):
+            for plain_text in (True, False):
+                with self.subTest(include_links=include_links, plain_text=plain_text), \
+                        patch.object(mail, 'settings', self.settings):
+                    message = mail._test_message(
+                        'admin@example.com', include_links=include_links, plain_text=plain_text,
+                    )
+                    self.assertEqual(message.is_multipart(), not plain_text)
+                    if plain_text:
+                        self.assertEqual(message.get_content_type(), 'text/plain')
+                    for part in message.walk():
+                        if part.get_content_type() in ('text/plain', 'text/html'):
+                            body = part.get_content()
+                            self.assertEqual('https://example.com/photos' in body, include_links)
+                            self.assertEqual('Application URL' in body, include_links)
+                            self.assertNotIn('secret', body)
 
     def test_test_message_shows_delivery_settings_without_secrets(self):
         with patch.object(mail, 'settings', self.settings):

@@ -87,7 +87,12 @@ def activation_url(token: str) -> str:
     return f"{_public_base_url()}/activate#token={quote(token, safe='')}"
 
 
-def _build_message(subject: str, to: str, text: str, html_body: str) -> EmailMessage:
+def _build_message(
+    subject: str,
+    to: str,
+    text: str,
+    html_body: str | None = None,
+) -> EmailMessage:
     message = EmailMessage()
     message["Subject"] = subject
     message["From"] = settings.mail_from
@@ -96,7 +101,8 @@ def _build_message(subject: str, to: str, text: str, html_body: str) -> EmailMes
     message["Date"] = formatdate(localtime=False, usegmt=True)
     message["Message-ID"] = make_msgid(domain=settings.mail_reply_to.rsplit("@", 1)[-1])
     message.set_content(text)
-    message.add_alternative(html_body, subtype="html")
+    if html_body:
+        message.add_alternative(html_body, subtype="html")
     return message
 
 
@@ -138,26 +144,52 @@ def _message(user, token: str) -> EmailMessage:
     return _build_message(subject, user.email, text, html_body)
 
 
-def _test_message(email: str) -> EmailMessage:
+def _test_message(
+    email: str,
+    *,
+    include_links: bool = True,
+    plain_text: bool = False,
+) -> EmailMessage:
     base_url = _public_base_url()
     sent_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     smtp_server = f"{settings.smtp_host}:{settings.smtp_port} ({settings.smtp_security})"
     subject = f"{settings.app_name} test e-mail"
+
+    details = [
+        f"SMTP server: {smtp_server}",
+        f"From: {settings.mail_from}",
+        f"Reply-To: {settings.mail_reply_to}",
+        f"Sent: {sent_at}",
+    ]
+    if include_links:
+        details.insert(0, f"Application URL: {base_url}")
     text = (
         f"This is a test message from {settings.app_name}.\n\n"
         "If you received it, outgoing e-mail works and account invitations can be delivered.\n\n"
-        f"Application URL: {base_url}\n"
-        f"SMTP server: {smtp_server}\n"
-        f"From: {settings.mail_from}\n"
-        f"Reply-To: {settings.mail_reply_to}\n"
-        f"Sent: {sent_at}\n"
+        + "\n".join(details)
+        + "\n"
     )
-    safe_app = html.escape(settings.app_name)
-    safe_url = html.escape(base_url)
-    safe_smtp = html.escape(smtp_server)
-    safe_from = html.escape(settings.mail_from)
-    safe_reply = html.escape(settings.mail_reply_to)
-    html_body = f"""\
+
+    html_body = None
+    if not plain_text:
+        rows = []
+        if include_links:
+            rows.append(("Application URL", base_url))
+        rows.extend([
+            ("SMTP server", smtp_server),
+            ("From", settings.mail_from),
+            ("Reply-To", settings.mail_reply_to),
+            ("Sent", sent_at),
+        ])
+        table = "".join(
+            "<tr>"
+            f'<td style="padding:3px 12px 3px 0">{html.escape(label)}</td>'
+            f'<td style="padding:3px 0">{html.escape(value)}</td>'
+            "</tr>"
+            for label, value in rows
+        )
+        safe_app = html.escape(settings.app_name)
+        html_body = f"""\
 <!doctype html>
 <html>
   <body style="margin:0;background:#fff8e7;color:#1b1b1f;font-family:Arial,sans-serif">
@@ -167,13 +199,7 @@ def _test_message(email: str) -> EmailMessage:
         <h1 style="margin:0 0 14px;font-size:24px">Test e-mail</h1>
         <p style="margin:0 0 12px">This is a test message from {safe_app}.</p>
         <p style="margin:0 0 18px">If you received it, outgoing e-mail works and account invitations can be delivered.</p>
-        <table style="border-collapse:collapse;font-size:13px;color:#5f5b66">
-          <tr><td style="padding:3px 12px 3px 0">Application URL</td><td style="padding:3px 0">{safe_url}</td></tr>
-          <tr><td style="padding:3px 12px 3px 0">SMTP server</td><td style="padding:3px 0">{safe_smtp}</td></tr>
-          <tr><td style="padding:3px 12px 3px 0">From</td><td style="padding:3px 0">{safe_from}</td></tr>
-          <tr><td style="padding:3px 12px 3px 0">Reply-To</td><td style="padding:3px 0">{safe_reply}</td></tr>
-          <tr><td style="padding:3px 12px 3px 0">Sent</td><td style="padding:3px 0">{sent_at}</td></tr>
-        </table>
+        <table style="border-collapse:collapse;font-size:13px;color:#5f5b66">{table}</table>
       </div>
     </div>
   </body>
@@ -245,6 +271,12 @@ def send_activation_email(user, token: str) -> None:
     _send(_message(user, token), "Invitation", f"user {user.id}")
 
 
-def send_test_email(email: str) -> None:
+def send_test_email(
+    email: str,
+    *,
+    include_links: bool = True,
+    plain_text: bool = False,
+) -> None:
     _require_mail_configuration()
-    _send(_test_message(email), "Test", "test message")
+    message = _test_message(email, include_links=include_links, plain_text=plain_text)
+    _send(message, "Test", "test message")

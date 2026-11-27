@@ -13,6 +13,8 @@ const emit = defineEmits(['close'])
 
 const auth = useAuthStore()
 const email = ref('')
+const includeLinks = ref(true)
+const plainText = ref(false)
 const sending = ref(false)
 const result = ref(null)
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -22,6 +24,8 @@ watch(
   (open) => {
     if (!open) return
     email.value = auth.user?.email || ''
+    includeLinks.value = true
+    plainText.value = false
     result.value = null
   },
 )
@@ -36,7 +40,11 @@ async function send() {
   }
   sending.value = true
   try {
-    const { data } = await api.post('/users/test-email', { email: address })
+    const { data } = await api.post('/users/test-email', {
+      email: address,
+      include_links: includeLinks.value,
+      plain_text: plainText.value,
+    })
     result.value = data.mail_sent
       ? {
           ok: true,
@@ -83,6 +91,15 @@ async function send() {
           required
         />
       </div>
+
+      <label class="checkbox">
+        <input v-model="includeLinks" type="checkbox" :disabled="sending" />
+        {{ $t('Include application link') }}
+      </label>
+      <label class="checkbox">
+        <input v-model="plainText" type="checkbox" :disabled="sending" />
+        {{ $t('Plain text only (no HTML)') }}
+      </label>
 
       <p
         v-if="result"

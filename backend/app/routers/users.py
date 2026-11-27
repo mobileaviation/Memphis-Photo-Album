@@ -83,7 +83,11 @@ def test_mail(
     if not email:
         raise HTTPException(status_code=400, detail="Please enter a valid e-mail address.")
     try:
-        send_test_email(email)
+        send_test_email(
+            email,
+            include_links=payload.include_links,
+            plain_text=payload.plain_text,
+        )
     except (MailNotConfigured, MailDeliveryError) as exc:
         return TestMailOut(mail_sent=False, detail=str(exc))
     return TestMailOut(mail_sent=True, detail="Test e-mail sent.")

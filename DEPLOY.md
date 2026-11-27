@@ -29,6 +29,9 @@ deployment updates and must never be committed.
 Use **Send test e-mail** in People to verify delivery without creating an account.
 Enter the destination address when prompted; the message shows the application
 URL and SMTP server used, so a misconfiguration is easy to spot.
+Uncheck **Include application link** to omit the app URL, and select
+**Plain text only (no HTML)** to send a text-only message. These options can
+be used independently and do not affect account invitations.
 
 The deploy script sets `PUBLIC_BASE_URL` to the actual public URL, including
 subfolders (for example `https://example.com/photos`), and sets the reply address

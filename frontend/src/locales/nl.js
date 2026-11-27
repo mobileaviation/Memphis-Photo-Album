@@ -1,4 +1,6 @@
 export default {
+  'Include application link': 'App-link opnemen',
+  'Plain text only (no HTML)': 'Alleen platte tekst (geen HTML)',
   'Send test e-mail': 'Test-e-mail versturen',
   'Check that invitations can be delivered before adding people.': 'Controleer of uitnodigingen kunnen worden bezorgd voordat je mensen toevoegt.',
   'The test uses the same SMTP settings and public app URL as invitations. It does not create an account.': 'De test gebruikt dezelfde SMTP-instellingen en hetzelfde openbare app-adres als uitnodigingen. Er wordt geen account aangemaakt.',

@@ -64,7 +64,7 @@ const dialog = setup('components/TestMailModal.vue', {
   useAuthStore: () => ({ user: { email: 'admin@example.com' } }),
   api: mailApi, apiError: error => error.message,
   t: (key, vars) => (vars ? key.replace('{email}', vars.email) : key),
-}, ['email', 'sending', 'result', 'send'])
+}, ['email', 'includeLinks', 'plainText', 'sending', 'result', 'send'])
 openWatcher(true)
 assert.equal(dialog.email.value, 'admin@example.com', 'The admin e-mail address should be suggested')
 dialog.email.value = 'not-an-email'
@@ -74,9 +74,18 @@ assert.equal(dialog.result.value.ok, false)
 
 dialog.email.value = 'admin@example.com'
 await dialog.send()
-assert.deepEqual(mailCalls[0], { url: '/users/test-email', body: { email: 'admin@example.com' } })
+assert.deepEqual(mailCalls[0], { url: '/users/test-email', body: {
+  email: 'admin@example.com', include_links: true, plain_text: false,
+} })
 assert.equal(dialog.result.value.ok, true)
 assert.match(dialog.result.value.message, /admin@example\.com/)
+
+dialog.includeLinks.value = false
+dialog.plainText.value = true
+await dialog.send()
+assert.deepEqual(mailCalls[1].body, {
+  email: 'admin@example.com', include_links: false, plain_text: true,
+})
 
 mailResponse = { data: { mail_sent: false, detail: 'Test e-mail failed during authentication.' } }
 await dialog.send()
