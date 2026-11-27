@@ -10,9 +10,22 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import require_admin
-from ..mail import MailDeliveryError, MailNotConfigured, send_activation_email
+from ..mail import (
+    MailDeliveryError,
+    MailNotConfigured,
+    send_activation_email,
+    send_test_email,
+)
 from ..models import Album, Category, Photo, User
-from ..schemas import MessageOut, UserCreate, UserInviteOut, UserOut, UserUpdate
+from ..schemas import (
+    MessageOut,
+    TestMailIn,
+    TestMailOut,
+    UserCreate,
+    UserInviteOut,
+    UserOut,
+    UserUpdate,
+)
 from ..security import create_activation_token, hash_activation_token, hash_password
 from ..serializers import user_out
 
@@ -59,6 +72,21 @@ def _send_invitation(user: User, token: str) -> tuple[bool, str]:
         return False, str(exc)
     except MailDeliveryError as exc:
         return False, str(exc)
+
+
+@router.post("/test-email", response_model=TestMailOut)
+def test_mail(
+    payload: TestMailIn,
+    _: User = Depends(require_admin),
+) -> TestMailOut:
+    email = _validate_email(payload.email)
+    if not email:
+        raise HTTPException(status_code=400, detail="Please enter a valid e-mail address.")
+    try:
+        send_test_email(email)
+    except (MailNotConfigured, MailDeliveryError) as exc:
+        return TestMailOut(mail_sent=False, detail=str(exc))
+    return TestMailOut(mail_sent=True, detail="Test e-mail sent.")
 
 
 @router.get("", response_model=list[UserOut])

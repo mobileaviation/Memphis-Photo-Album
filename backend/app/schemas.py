@@ -59,6 +59,15 @@ class UserInviteOut(BaseModel):
     detail: str = "Invitation e-mail sent."
 
 
+class TestMailIn(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+
+
+class TestMailOut(BaseModel):
+    mail_sent: bool
+    detail: str
+
+
 class ActivationInfoOut(BaseModel):
     username: str
     display_name: str

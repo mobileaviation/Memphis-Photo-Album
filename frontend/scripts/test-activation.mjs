@@ -47,4 +47,45 @@ installPrompt.value = { prompt: async () => { throw new Error('Not available') }
 await card.install()
 assert.equal(card.error.value, true)
 assert.equal(card.instructions.value, true)
-console.log('PASS: activation form, password confirmation, one-use secret cleanup, install prompt and manual-install fallback.')
+
+const mailCalls = []
+let mailResponse = { data: { mail_sent: true, detail: 'Test e-mail sent.' } }
+const mailApi = {
+  post: async (url, body) => {
+    mailCalls.push({ url, body })
+    if (mailResponse instanceof Error) throw mailResponse
+    return mailResponse
+  },
+}
+let openWatcher
+const dialog = setup('components/TestMailModal.vue', {
+  ref, watch: (source, callback) => { openWatcher = callback },
+  defineProps: () => ({ open: true }), defineEmits: () => () => {},
+  useAuthStore: () => ({ user: { email: 'admin@example.com' } }),
+  api: mailApi, apiError: error => error.message,
+  t: (key, vars) => (vars ? key.replace('{email}', vars.email) : key),
+}, ['email', 'sending', 'result', 'send'])
+openWatcher(true)
+assert.equal(dialog.email.value, 'admin@example.com', 'The admin e-mail address should be suggested')
+dialog.email.value = 'not-an-email'
+await dialog.send()
+assert.equal(mailCalls.length, 0, 'An invalid address must not be submitted')
+assert.equal(dialog.result.value.ok, false)
+
+dialog.email.value = 'admin@example.com'
+await dialog.send()
+assert.deepEqual(mailCalls[0], { url: '/users/test-email', body: { email: 'admin@example.com' } })
+assert.equal(dialog.result.value.ok, true)
+assert.match(dialog.result.value.message, /admin@example\.com/)
+
+mailResponse = { data: { mail_sent: false, detail: 'Test e-mail failed during authentication.' } }
+await dialog.send()
+assert.equal(dialog.result.value.ok, false)
+assert.match(dialog.result.value.message, /authentication/)
+
+mailResponse = new Error('Network down')
+await dialog.send()
+assert.equal(dialog.result.value.ok, false)
+assert.equal(dialog.result.value.message, 'Network down')
+assert.equal(dialog.sending.value, false)
+console.log('PASS: activation form, test e-mail, password confirmation, one-use secret cleanup, install prompt and manual-install fallback.')

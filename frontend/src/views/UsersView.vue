@@ -8,6 +8,7 @@ import { useToastStore } from '../stores/toast'
 import AppShell from '../components/AppShell.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import Icon from '../components/Icon.vue'
+import TestMailModal from '../components/TestMailModal.vue'
 import UserModal from '../components/UserModal.vue'
 
 const auth = useAuthStore()
@@ -20,6 +21,7 @@ const search = ref('')
 const roleFilter = ref('all')
 
 const modalOpen = ref(false)
+const testMailOpen = ref(false)
 const editing = ref(null)
 const deleteTarget = ref(null)
 const deleting = ref(false)
@@ -138,6 +140,9 @@ onMounted(load)
           </p>
         </div>
         <div class="row row--wrap">
+          <button class="btn btn--ghost" type="button" @click="testMailOpen = true">
+            <Icon name="mail" :size="18" /> {{ $t('Send test e-mail') }}
+          </button>
           <button class="btn btn--primary" type="button" @click="openCreate">
             <Icon name="plus" :size="18" /> {{ $t('Add person') }}
           </button>
@@ -289,6 +294,8 @@ onMounted(load)
       @close="modalOpen = false"
       @saved="load"
     />
+
+    <TestMailModal :open="testMailOpen" @close="testMailOpen = false" />
 
     <ConfirmDialog
       :open="Boolean(deleteTarget)"

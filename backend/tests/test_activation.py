@@ -1,4 +1,6 @@
 import smtplib
+import socket
+import ssl
 import os
 import tempfile
 import unittest
@@ -18,8 +20,21 @@ from app.config import _mail_domain, settings
 from app.database import Base
 from app.models import Album, User
 from app.routers.auth import activate, activation_info, login
-from app.routers.users import create_user, resend_invitation, update_user, delete_user
-from app.schemas import ActivationIn, ActivationTokenIn, LoginIn, UserCreate, UserUpdate
+from app.routers.users import (
+    create_user,
+    delete_user,
+    resend_invitation,
+    test_mail,
+    update_user,
+)
+from app.schemas import (
+    ActivationIn,
+    ActivationTokenIn,
+    LoginIn,
+    TestMailIn,
+    UserCreate,
+    UserUpdate,
+)
 from app.security import hash_activation_token, hash_password, verify_password
 
 
@@ -161,6 +176,34 @@ class ActivationTests(unittest.TestCase):
             self.invite(username='other')
         self.assertEqual(error.exception.status_code, 409)
 
+    def test_test_mail_endpoint_validates_address_and_returns_diagnostics(self):
+        with patch('app.routers.users.send_test_email') as send:
+            result = test_mail(TestMailIn(email=' admin@example.com '), self.admin)
+        send.assert_called_once_with('admin@example.com')
+        self.assertTrue(result.mail_sent)
+        self.assertEqual(result.detail, 'Test e-mail sent.')
+
+        with patch('app.routers.users.send_test_email',
+                   side_effect=mail.MailDeliveryError('Test e-mail failed during authentication. Check credentials.')):
+            result = test_mail(TestMailIn(email='admin@example.com'), self.admin)
+        self.assertFalse(result.mail_sent)
+        self.assertIn('during authentication', result.detail)
+
+        with patch('app.routers.users.send_test_email',
+                   side_effect=mail.MailNotConfigured('Set SMTP_HOST.')):
+            result = test_mail(TestMailIn(email='admin@example.com'), self.admin)
+        self.assertFalse(result.mail_sent)
+        self.assertEqual(result.detail, 'Set SMTP_HOST.')
+
+        with self.assertRaises(ValidationError):
+            TestMailIn(email='')
+        for address in ('   ', 'not-an-address', 'missing@domain'):
+            with self.subTest(address=address), patch('app.routers.users.send_test_email') as send:
+                with self.assertRaises(HTTPException) as error:
+                    test_mail(TestMailIn(email=address), self.admin)
+                self.assertEqual(error.exception.status_code, 400)
+                send.assert_not_called()
+
 
 class MailTests(unittest.TestCase):
     def setUp(self):
@@ -184,6 +227,49 @@ class MailTests(unittest.TestCase):
         self.assertEqual(message['To'], 'alex@example.com')
         self.assertIn('5 days', message.get_body(preferencelist=('plain',)).get_content())
         self.assertIn('&lt;Alex&gt;', message.get_body(preferencelist=('html',)).get_content())
+
+    def test_test_message_shows_delivery_settings_without_secrets(self):
+        with patch.object(mail, 'settings', self.settings):
+            message = mail._test_message('admin@example.com')
+        self.assertEqual(message['To'], 'admin@example.com')
+        self.assertEqual(message['Reply-To'], 'mementos@example.com')
+        body = message.get_body(preferencelist=('plain',)).get_content()
+        self.assertIn('https://example.com/photos', body)
+        self.assertIn('smtp.example.com:587 (starttls)', body)
+        self.assertIn('MeMenTos <mementos@example.com>', body)
+        self.assertIn('If you received it', body)
+        self.assertNotIn('secret', body)
+        self.assertIn('Test e-mail', message.get_body(preferencelist=('html',)).get_content())
+
+    def test_test_email_uses_same_authenticated_transport(self):
+        smtp = MagicMock()
+        smtp.send_message.return_value = {}
+        with patch.object(mail, 'settings', self.settings), patch.object(mail.smtplib, 'SMTP', return_value=smtp):
+            mail.send_test_email('admin@example.com')
+        smtp.starttls.assert_called_once()
+        smtp.login.assert_called_once_with('mailer', 'secret')
+        message = smtp.send_message.call_args.args[0]
+        self.assertEqual(message['To'], 'admin@example.com')
+        self.assertIn('test e-mail', message['Subject'])
+
+    def test_test_email_failure_is_reported_as_a_test_message(self):
+        smtp = MagicMock()
+        smtp.login.side_effect = smtplib.SMTPAuthenticationError(535, b'private server detail')
+        with patch.object(mail, 'settings', self.settings), patch.object(mail.smtplib, 'SMTP', return_value=smtp):
+            with self.assertRaises(mail.MailDeliveryError) as error:
+                mail.send_test_email('admin@example.com')
+        self.assertIn('Test e-mail failed during authentication', str(error.exception))
+        self.assertNotIn('private server detail', str(error.exception))
+
+    def test_test_email_requires_complete_configuration(self):
+        for config in [replace(self.settings, smtp_host=''),
+                       replace(self.settings, public_base_url=''),
+                       replace(self.settings, public_base_url='https://user:secret@example.com')]:
+            with self.subTest(public_base_url=config.public_base_url, smtp_host=config.smtp_host), \
+                    patch.object(mail, 'settings', config), patch.object(mail.smtplib, 'SMTP') as smtp:
+                with self.assertRaises(mail.MailNotConfigured):
+                    mail.send_test_email('admin@example.com')
+                smtp.assert_not_called()
 
     def test_starttls_and_authenticated_delivery(self):
         smtp = MagicMock()
@@ -216,6 +302,44 @@ class MailTests(unittest.TestCase):
             with self.assertRaises(mail.MailDeliveryError) as error:
                 mail.send_activation_email(self.user, 'a' * 43)
         self.assertNotIn('Private server detail', str(error.exception))
+
+    def test_safe_diagnostics_identify_common_failure_reasons(self):
+        cases = [
+            (smtplib.SMTPAuthenticationError(535, b'secret password'), 'authentication', 'SMTP_USERNAME', '535'),
+            (smtplib.SMTPSenderRefused(550, b'private sender details', 'private@example.com'), 'message delivery', 'MAIL_FROM', '550'),
+            (smtplib.SMTPRecipientsRefused({'private@example.com': (550, b'secret activation token')}), 'message delivery', 'recipient', '550'),
+            (ssl.SSLCertVerificationError('private certificate detail'), 'connection', 'certificate verification', None),
+            (ssl.SSLError('private TLS detail'), 'TLS negotiation', 'SMTP_SECURITY', None),
+            (socket.gaierror('private DNS detail'), 'connection', 'DNS', None),
+            (ConnectionRefusedError('private connection detail'), 'connection', 'refused', None),
+            (TimeoutError('private timeout detail'), 'connection', 'timed out', None),
+            (smtplib.SMTPNotSupportedError('private auth detail'), 'authentication', 'authentication', None),
+            (smtplib.SMTPNotSupportedError('private TLS detail'), 'TLS negotiation', 'STARTTLS', None),
+            (smtplib.SMTPDataError(554, b'secret message content'), 'message delivery', 'rejected the message', '554'),
+            (smtplib.SMTPServerDisconnected('private disconnect detail'), 'server greeting', 'disconnected', None),
+        ]
+        for exception, stage, hint, code in cases:
+            with self.subTest(exception=type(exception).__name__, stage=stage):
+                detail = mail._delivery_failure(exception, stage)
+                self.assertIn(hint, detail)
+                self.assertIn(stage, detail)
+                if code:
+                    self.assertIn(f'SMTP status: {code}', detail)
+                for secret in ('private@example.com', 'secret password', 'secret activation token', 'secret message content', 'private certificate detail'):
+                    self.assertNotIn(secret, detail)
+
+    def test_real_send_path_reports_authentication_stage_and_status(self):
+        smtp = MagicMock()
+        smtp.login.side_effect = smtplib.SMTPAuthenticationError(535, b'do not expose this server response')
+        with patch.object(mail, 'settings', self.settings), patch.object(mail.smtplib, 'SMTP', return_value=smtp):
+            with self.assertLogs('photoalbum.mail', level='WARNING') as logs:
+                with self.assertRaises(mail.MailDeliveryError) as error:
+                    mail.send_activation_email(self.user, 'secret-activation-token')
+        self.assertIn('during authentication', str(error.exception))
+        self.assertIn('SMTP status: 535', str(error.exception))
+        self.assertNotIn('do not expose', str(error.exception))
+        self.assertNotIn('secret-activation-token', ''.join(logs.output))
+        self.assertNotIn('do not expose', ''.join(logs.output))
 
 
 class DeploymentMailSettingsTests(unittest.TestCase):

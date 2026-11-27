@@ -1,4 +1,9 @@
 export default {
+  'Send test e-mail': 'Test-e-mail versturen',
+  'Check that invitations can be delivered before adding people.': 'Controleer of uitnodigingen kunnen worden bezorgd voordat je mensen toevoegt.',
+  'The test uses the same SMTP settings and public app URL as invitations. It does not create an account.': 'De test gebruikt dezelfde SMTP-instellingen en hetzelfde openbare app-adres als uitnodigingen. Er wordt geen account aangemaakt.',
+  'Sending test e-mail…': 'Test-e-mail versturen…',
+  "Test e-mail sent to {email}. If it does not arrive, check the spam folder and your mail provider's logs.": 'Test-e-mail verstuurd naar {email}. Komt deze niet aan? Controleer de spammap en de logboeken van je e-mailprovider.',
   'Invite someone to activate their account and choose a password.': 'Nodig iemand uit om het account te activeren en een wachtwoord te kiezen.',
   'Send invitation': 'Uitnodiging versturen',
   'Activate account': 'Account activeren',

@@ -26,6 +26,10 @@ trusted local relay. Configure SPF/DKIM with your mail provider as appropriate.
 Then run `sudo systemctl restart mementos`. SMTP credentials are preserved on
 deployment updates and must never be committed.
 
+Use **Send test e-mail** in People to verify delivery without creating an account.
+Enter the destination address when prompted; the message shows the application
+URL and SMTP server used, so a misconfiguration is easy to spot.
+
 The deploy script sets `PUBLIC_BASE_URL` to the actual public URL, including
 subfolders (for example `https://example.com/photos`), and sets the reply address
 to `mementos@example.com`. The hostname is used without protocol, port or path.
@@ -35,6 +39,10 @@ production; PWA installation also requires HTTPS (except localhost).
 
 If mail is missing or delivery fails, the admin is explicitly warned. The account
 remains inactive and can be retried with **Resend invitation** after fixing SMTP.
+Delivery errors identify the failing stage (connection, TLS, authentication or
+message delivery), an actionable reason, and a numeric SMTP status when available.
+View the same diagnostics with `sudo journalctl -u mementos -n 100 --no-pager`.
+Raw SMTP replies, passwords and activation links are deliberately not exposed.
 The app does not log or return activation secrets. Changing a pending user's
 e-mail invalidates the old link; resend the invitation to the new address.
 
