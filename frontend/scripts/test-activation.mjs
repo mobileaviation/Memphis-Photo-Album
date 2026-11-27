@@ -64,7 +64,7 @@ const dialog = setup('components/TestMailModal.vue', {
   useAuthStore: () => ({ user: { email: 'admin@example.com' } }),
   api: mailApi, apiError: error => error.message,
   t: (key, vars) => (vars ? key.replace('{email}', vars.email) : key),
-}, ['email', 'includeLinks', 'plainText', 'sending', 'result', 'send'])
+}, ['email', 'includeLinks', 'plainText', 'customOnly', 'customText', 'sending', 'result', 'send'])
 openWatcher(true)
 assert.equal(dialog.email.value, 'admin@example.com', 'The admin e-mail address should be suggested')
 dialog.email.value = 'not-an-email'
@@ -75,7 +75,7 @@ assert.equal(dialog.result.value.ok, false)
 dialog.email.value = 'admin@example.com'
 await dialog.send()
 assert.deepEqual(mailCalls[0], { url: '/users/test-email', body: {
-  email: 'admin@example.com', include_links: true, plain_text: false,
+  email: 'admin@example.com', include_links: true, plain_text: false, custom_text: null,
 } })
 assert.equal(dialog.result.value.ok, true)
 assert.match(dialog.result.value.message, /admin@example\.com/)
@@ -84,8 +84,19 @@ dialog.includeLinks.value = false
 dialog.plainText.value = true
 await dialog.send()
 assert.deepEqual(mailCalls[1].body, {
-  email: 'admin@example.com', include_links: false, plain_text: true,
+  email: 'admin@example.com', include_links: false, plain_text: true, custom_text: null,
 })
+
+dialog.customOnly.value = true
+dialog.customText.value = '   '
+await dialog.send()
+assert.equal(mailCalls.length, 2, 'Empty custom messages must not be submitted')
+dialog.customText.value = 'My custom message\nSecond line'
+await dialog.send()
+assert.equal(mailCalls[2].body.custom_text, dialog.customText.value)
+openWatcher(true)
+assert.equal(dialog.customOnly.value, false)
+assert.equal(dialog.customText.value, '')
 
 mailResponse = { data: { mail_sent: false, detail: 'Test e-mail failed during authentication.' } }
 await dialog.send()

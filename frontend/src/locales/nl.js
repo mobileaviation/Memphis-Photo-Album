@@ -1,4 +1,8 @@
 export default {
+  'Custom text only': 'Alleen eigen tekst',
+  'Custom message': 'Eigen bericht',
+  'Please enter custom message text.': 'Vul tekst in voor je eigen bericht.',
+  'Sends only your text as plain text, without the template, app link or server details.': 'Verstuurt alleen je eigen tekst als platte tekst, zonder sjabloon, app-link of servergegevens.',
   'Include application link': 'App-link opnemen',
   'Plain text only (no HTML)': 'Alleen platte tekst (geen HTML)',
   'Send test e-mail': 'Test-e-mail versturen',

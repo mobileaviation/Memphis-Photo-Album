@@ -32,6 +32,9 @@ URL and SMTP server used, so a misconfiguration is easy to spot.
 Uncheck **Include application link** to omit the app URL, and select
 **Plain text only (no HTML)** to send a text-only message. These options can
 be used independently and do not affect account invitations.
+Select **Custom text only** to enter your own message (up to 10,000 characters).
+This sends only that text as plain text, without the standard template, app URL
+or SMTP details. The usual test-mail subject and sender headers are retained.
 
 The deploy script sets `PUBLIC_BASE_URL` to the actual public URL, including
 subfolders (for example `https://example.com/photos`), and sets the reply address

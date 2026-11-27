@@ -63,6 +63,14 @@ class TestMailIn(BaseModel):
     email: str = Field(min_length=3, max_length=255)
     include_links: bool = True
     plain_text: bool = False
+    custom_text: str | None = Field(default=None, max_length=10000)
+
+    @field_validator("custom_text")
+    @classmethod
+    def validate_custom_text(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Please enter custom message text.")
+        return value
 
 
 class TestMailOut(BaseModel):

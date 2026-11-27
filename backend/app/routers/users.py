@@ -87,6 +87,7 @@ def test_mail(
             email,
             include_links=payload.include_links,
             plain_text=payload.plain_text,
+            custom_text=payload.custom_text,
         )
     except (MailNotConfigured, MailDeliveryError) as exc:
         return TestMailOut(mail_sent=False, detail=str(exc))

@@ -15,6 +15,8 @@ const auth = useAuthStore()
 const email = ref('')
 const includeLinks = ref(true)
 const plainText = ref(false)
+const customOnly = ref(false)
+const customText = ref('')
 const sending = ref(false)
 const result = ref(null)
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -26,6 +28,8 @@ watch(
     email.value = auth.user?.email || ''
     includeLinks.value = true
     plainText.value = false
+    customOnly.value = false
+    customText.value = ''
     result.value = null
   },
 )
@@ -38,12 +42,17 @@ async function send() {
     result.value = { ok: false, message: t('Please enter a valid e-mail address.') }
     return
   }
+  if (customOnly.value && !customText.value.trim()) {
+    result.value = { ok: false, message: t('Please enter custom message text.') }
+    return
+  }
   sending.value = true
   try {
     const { data } = await api.post('/users/test-email', {
       email: address,
       include_links: includeLinks.value,
       plain_text: plainText.value,
+      custom_text: customOnly.value ? customText.value : null,
     })
     result.value = data.mail_sent
       ? {
@@ -93,10 +102,20 @@ async function send() {
       </div>
 
       <label class="checkbox">
+        <input v-model="customOnly" type="checkbox" :disabled="sending" />
+        {{ $t('Custom text only') }}
+      </label>
+      <div v-if="customOnly" class="field">
+        <label for="test-mail-text">{{ $t('Custom message') }}</label>
+        <textarea id="test-mail-text" v-model="customText" class="input" rows="5" maxlength="10000" :disabled="sending" required />
+        <span class="field__hint">{{ $t('Sends only your text as plain text, without the template, app link or server details.') }}</span>
+      </div>
+
+      <label v-if="!customOnly" class="checkbox">
         <input v-model="includeLinks" type="checkbox" :disabled="sending" />
         {{ $t('Include application link') }}
       </label>
-      <label class="checkbox">
+      <label v-if="!customOnly" class="checkbox">
         <input v-model="plainText" type="checkbox" :disabled="sending" />
         {{ $t('Plain text only (no HTML)') }}
       </label>

@@ -149,7 +149,10 @@ def _test_message(
     *,
     include_links: bool = True,
     plain_text: bool = False,
+    custom_text: str | None = None,
 ) -> EmailMessage:
+    if custom_text is not None:
+        return _build_message(f"{settings.app_name} test e-mail", email, custom_text)
     base_url = _public_base_url()
     sent_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     smtp_server = f"{settings.smtp_host}:{settings.smtp_port} ({settings.smtp_security})"
@@ -276,7 +279,10 @@ def send_test_email(
     *,
     include_links: bool = True,
     plain_text: bool = False,
+    custom_text: str | None = None,
 ) -> None:
     _require_mail_configuration()
-    message = _test_message(email, include_links=include_links, plain_text=plain_text)
+    message = _test_message(
+        email, include_links=include_links, plain_text=plain_text, custom_text=custom_text,
+    )
     _send(message, "Test", "test message")

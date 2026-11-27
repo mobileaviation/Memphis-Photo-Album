@@ -179,7 +179,7 @@ class ActivationTests(unittest.TestCase):
     def test_test_mail_endpoint_validates_address_and_returns_diagnostics(self):
         with patch('app.routers.users.send_test_email') as send:
             result = test_mail(TestMailIn(email=' admin@example.com '), self.admin)
-        send.assert_called_once_with('admin@example.com', include_links=True, plain_text=False)
+        send.assert_called_once_with('admin@example.com', include_links=True, plain_text=False, custom_text=None)
         self.assertTrue(result.mail_sent)
         self.assertEqual(result.detail, 'Test e-mail sent.')
 
@@ -234,7 +234,31 @@ class MailTests(unittest.TestCase):
                 email='admin@example.com', include_links=False, plain_text=True,
             ), self.user)
         self.assertTrue(result.mail_sent)
-        send.assert_called_once_with('admin@example.com', include_links=False, plain_text=True)
+        send.assert_called_once_with('admin@example.com', include_links=False, plain_text=True, custom_text=None)
+
+    def test_custom_message_validation_and_endpoint(self):
+        for text in ('', ' \n ', 'x' * 10001):
+            with self.subTest(text_length=len(text)), self.assertRaises(ValidationError):
+                TestMailIn(email='admin@example.com', custom_text=text)
+        with patch('app.routers.users.send_test_email') as send:
+            test_mail(TestMailIn(email='admin@example.com', custom_text='My test'), self.user)
+        send.assert_called_once_with(
+            'admin@example.com', include_links=True, plain_text=False, custom_text='My test',
+        )
+
+    def test_custom_message_contains_only_supplied_text(self):
+        text = 'My custom test\nSecond line: <not HTML> café'
+        with patch.object(mail, 'settings', self.settings):
+            message = mail._test_message('admin@example.com', custom_text=text)
+        self.assertFalse(message.is_multipart())
+        self.assertEqual(message.get_content_type(), 'text/plain')
+        self.assertEqual(message.get_content(), text + '\n')
+        self.assertEqual(message['Reply-To'], self.settings.mail_reply_to)
+        smtp = MagicMock()
+        smtp.send_message.return_value = {}
+        with patch.object(mail, 'settings', self.settings), patch.object(mail.smtplib, 'SMTP', return_value=smtp):
+            mail.send_test_email('admin@example.com', custom_text=text)
+        self.assertEqual(smtp.send_message.call_args.args[0].get_content(), text + '\n')
 
     def test_test_message_format_and_link_options(self):
         for include_links in (True, False):
