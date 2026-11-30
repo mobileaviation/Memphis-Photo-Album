@@ -14,7 +14,13 @@ def upgrade_schema(engine: Engine) -> None:
         }.items():
             if name not in columns:
                 connection.execute(text(f"ALTER TABLE photos ADD COLUMN IF NOT EXISTS {name} {sql_type} NULL"))
+        if "rating" not in columns:
+            connection.execute(text("ALTER TABLE photos ADD COLUMN IF NOT EXISTS rating INTEGER NOT NULL DEFAULT 0"))
     inspector = inspect(engine)
+    photo_indexes = {index["name"] for index in inspector.get_indexes("photos")}
+    if "ix_photos_album_rating" not in photo_indexes:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE INDEX ix_photos_album_rating ON photos (album_id, rating)"))
     if inspector.has_table("notifications"):
         notification_columns = {column["name"] for column in inspector.get_columns("notifications")}
         with engine.begin() as connection:

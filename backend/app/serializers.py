@@ -52,6 +52,7 @@ def photo_out(
         width=photo.width,
         height=photo.height,
         taken_at=photo.taken_at,
+        rating=photo.rating,
         latitude=photo.latitude,
         longitude=photo.longitude,
         iso=photo.iso,
@@ -74,7 +75,7 @@ def album_out(db: Session, album: Album) -> AlbumOut:
     latest = (
         db.query(Photo)
         .filter(Photo.album_id == album.id)
-        .order_by(Photo.created_at.desc(), Photo.id.desc())
+        .order_by(Photo.rating.desc(), Photo.created_at.desc(), Photo.id.desc())
         .first()
     )
     return AlbumOut(
@@ -115,7 +116,7 @@ def build_category_tree(db: Session, album_id: int) -> list[CategoryOut]:
             func.row_number()
             .over(
                 partition_by=Photo.category_id,
-                order_by=(Photo.created_at.desc(), Photo.id.desc()),
+                order_by=(Photo.rating.desc(), Photo.created_at.desc(), Photo.id.desc()),
             )
             .label("preview_rank"),
         )

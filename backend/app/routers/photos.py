@@ -33,7 +33,7 @@ from ..notifications import notify_upload
 
 router = APIRouter(prefix="/photos", tags=["photos"])
 
-SORTS = {"newest", "oldest", "name", "taken"}
+SORTS = {"newest", "oldest", "name", "taken", "rating"}
 CACHE_HEADERS = {"Cache-Control": "private, max-age=31536000, immutable"}
 
 
@@ -72,6 +72,7 @@ def list_photos(
     include_descendants: bool = Query(default=True),
     uncategorized: bool = Query(default=False),
     q: str | None = Query(default=None, max_length=200),
+    min_rating: int = Query(default=0, ge=0, le=5),
     sort: str = Query(default="newest"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=48, ge=1, le=200),
@@ -110,6 +111,9 @@ def list_photos(
             )
         )
 
+    if min_rating > 0:
+        query = query.filter(Photo.rating >= min_rating)
+
     total = query.order_by(None).count()
 
     if sort == "oldest":
@@ -122,6 +126,8 @@ def list_photos(
         query = query.order_by(
             Photo.taken_at.is_(None).asc(), Photo.taken_at.desc(), Photo.created_at.desc()
         )
+    elif sort == "rating":
+        query = query.order_by(Photo.rating.desc(), Photo.created_at.desc(), Photo.id.desc())
     else:
         query = query.order_by(Photo.created_at.desc(), Photo.id.desc())
 
@@ -292,6 +298,8 @@ def update_photo(
         photo.tags = (payload.tags or "").strip() or None
     if "taken_at" in payload.model_fields_set:
         photo.taken_at = payload.taken_at
+    if "rating" in payload.model_fields_set:
+        photo.rating = payload.rating or 0
     if "category_id" in payload.model_fields_set:
         category = _validate_category(db, photo.album_id, payload.category_id)
         photo.category_id = category.id if category else None

@@ -130,6 +130,7 @@ class Photo(Base):
     __table_args__ = (
         Index("ix_photos_album_created", "album_id", "created_at"),
         Index("ix_photos_album_category", "album_id", "category_id"),
+        Index("ix_photos_album_rating", "album_id", "rating"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -159,6 +160,7 @@ class Photo(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     tags: Mapped[str | None] = mapped_column(String(300), nullable=True)
     taken_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     iso: Mapped[int | None] = mapped_column(Integer, nullable=True)

@@ -5,6 +5,7 @@ import { formatBytes, formatDate, formatDuration } from '../lib/format'
 import { useToastStore } from '../stores/toast'
 import BaseModal from './BaseModal.vue'
 import Icon from './Icon.vue'
+import StarRating from './StarRating.vue'
 import PhotoLocation from './PhotoLocation.vue'
 import PhotoCameraInfo from './PhotoCameraInfo.vue'
 
@@ -17,7 +18,7 @@ const emit = defineEmits(['close', 'saved', 'request-delete'])
 
 const toast = useToastStore()
 const saving = ref(false)
-const form = reactive({ title: '', description: '', tags: '', categoryId: '', takenAt: '' })
+const form = reactive({ title: '', description: '', tags: '', categoryId: '', takenAt: '', rating: 0 })
 
 const isOpen = computed(() => props.open && Boolean(props.photo))
 
@@ -35,6 +36,7 @@ watch(
     form.tags = props.photo.tags || ''
     form.categoryId = props.photo.category_id ? String(props.photo.category_id) : ''
     form.takenAt = toLocalInput(props.photo.taken_at)
+    form.rating = Number(props.photo.rating) || 0
   },
 )
 
@@ -48,6 +50,7 @@ async function save() {
       tags: form.tags.trim() || null,
       category_id: form.categoryId ? Number(form.categoryId) : null,
       taken_at: form.takenAt ? `${form.takenAt}:00` : null,
+      rating: Number(form.rating) || 0,
     }
     const { data } = await api.patch(`/photos/${props.photo.id}`, payload)
     toast.success(props.photo.is_video ? 'Video details saved.' : 'Photo details saved.')
@@ -121,6 +124,12 @@ async function save() {
         <div class="field">
           <label for="photo-taken">{{ $t('Date taken') }}</label>
           <input id="photo-taken" v-model="form.takenAt" class="input" type="datetime-local" />
+        </div>
+
+        <div class="field">
+          <span class="field-label">{{ $t('Rating') }}</span>
+          <StarRating v-model="form.rating" editable :size="26" />
+          <span class="field__hint">{{ $t('Select the same star again to clear the rating.') }}</span>
         </div>
 
         <div class="field">

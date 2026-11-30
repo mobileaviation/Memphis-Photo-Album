@@ -44,6 +44,7 @@ const loadingMore = ref(false)
 
 const activeId = ref('root')
 const sort = ref('newest')
+const minRating = ref(0)
 
 const selectionMode = ref(false)
 const selected = ref([])
@@ -69,6 +70,7 @@ const deletingCategory = ref(false)
 
 let requestSeq = 0
 let linkedRequestSeq = 0
+let refreshAfterLightbox = false
 
 const flatCategories = computed(() => flattenTree(treeData.value.tree))
 const activeCategory = computed(() =>
@@ -116,6 +118,7 @@ async function fetchPhotos(page = 1, append = false) {
       page_size: PAGE_SIZE,
       sort: sort.value,
     }
+    if (minRating.value > 0) params.min_rating = minRating.value
     if (activeId.value === 'root') {
       params.uncategorized = true
     } else if (typeof activeId.value === 'number') {
@@ -142,8 +145,10 @@ async function init() {
   linkedRequestSeq++
   linkedPhoto.value = null
   lightbox.open = false
+  refreshAfterLightbox = false
   activeId.value = categoryFromRoute()
   sort.value = 'newest'
+  minRating.value = 0
   selectionMode.value = false
   selected.value = []
   photos.value = []
@@ -166,6 +171,7 @@ function selectCategory(id) {
   linkedRequestSeq++
   linkedPhoto.value = null
   lightbox.open = false
+  refreshAfterLightbox = false
   activeId.value = id
   router.replace({ query: { ...route.query, photo: undefined, category: id === 'root' ? undefined : String(id) } })
   selectionMode.value = false
@@ -212,6 +218,10 @@ function closeLightbox() {
   linkedPhoto.value = null
   if (route.query.photo) {
     router.replace({ query: { ...route.query, photo: undefined } })
+  }
+  if (refreshAfterLightbox) {
+    refreshAfterLightbox = false
+    fetchPhotos(1, false)
   }
 }
 
@@ -360,17 +370,22 @@ async function confirmPhotoDelete() {
   }
 }
 
-function onPhotoSaved(updated) {
+async function onPhotoSaved(updated) {
   if (linkedPhoto.value?.id === updated.id) linkedPhoto.value = updated
   const index = photos.value.findIndex((photo) => photo.id === updated.id)
-  const categoryChanged =
-    index >= 0 && photos.value[index].category_id !== updated.category_id
+  const previous = index >= 0 ? photos.value[index] : null
+  const categoryChanged = Boolean(previous) && previous.category_id !== updated.category_id
+  const ratingChanged = Boolean(previous) && (previous.rating || 0) !== (updated.rating || 0)
   if (index >= 0) photos.value[index] = updated
   loadTree()
   loadAlbum()
   if (categoryChanged) {
     lightbox.open = false
-    fetchPhotos(1, false)
+    refreshAfterLightbox = false
+    await fetchPhotos(1, false)
+  } else if (ratingChanged && (sort.value === 'rating' || minRating.value > 0)) {
+    if (lightbox.open) refreshAfterLightbox = true
+    else await fetchPhotos(1, false)
   }
 }
 
@@ -479,6 +494,13 @@ onMounted(() => {
                   <option value="oldest">{{ $t('Oldest first') }}</option>
                   <option value="name">{{ $t('By name') }}</option>
                   <option value="taken">{{ $t('Date taken') }}</option>
+                  <option value="rating">{{ $t('Highest rated') }}</option>
+                </select>
+                <select v-model="minRating" class="select sort-select" :aria-label="$t('Filter by rating')" @change="changeSort">
+                  <option :value="0">{{ $t('Any rating') }}</option>
+                  <option v-for="stars in 5" :key="stars" :value="stars">
+                    {{ $t('{count}+ stars', { count: stars }) }}
+                  </option>
                 </select>
                 <button
                   v-if="canEdit && photos.length"
@@ -599,6 +621,7 @@ onMounted(() => {
       @close="closeLightbox"
       @edit="openPhotoEdit"
       @delete="requestPhotoDelete"
+      @rated="onPhotoSaved"
     />
 
     <ConfirmDialog

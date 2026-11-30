@@ -187,6 +187,7 @@ class PhotoOut(ORMModel):
     width: int | None = None
     height: int | None = None
     taken_at: datetime | None = None
+    rating: int = 0
     latitude: float | None = None
     longitude: float | None = None
     iso: int | None = None
@@ -213,6 +214,7 @@ class PhotoUpdate(BaseModel):
     tags: str | None = Field(default=None, max_length=300)
     category_id: int | None = None
     taken_at: datetime | None = None
+    rating: int | None = Field(default=None, ge=0, le=5)
 
 
 class BulkMoveIn(BaseModel):

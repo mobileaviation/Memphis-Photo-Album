@@ -91,6 +91,14 @@ function onDragStart(event) {
         <strong>{{ label }}</strong>
         <span v-if="photo.uploader_name">{{ photo.uploader_name }}</span>
       </div>
+      <span
+        v-if="photo.rating"
+        class="photo-card__rating"
+        :title="$t('Rated {rating} of 5 stars', { rating: photo.rating })"
+        :aria-label="$t('Rated {rating} of 5 stars', { rating: photo.rating })"
+      >
+        <Icon name="star" :size="12" :stroke-width="2.2" /> {{ photo.rating }}
+      </span>
     </div>
   </article>
 </template>
@@ -232,14 +240,37 @@ function onDragStart(event) {
 }
 
 .photo-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 8px 10px 9px;
 }
 
 .photo-card__text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
+}
+
+.photo-card__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 2px 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--orange-soft);
+  color: var(--ink);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.photo-card__rating :deep(svg) {
+  fill: var(--orange);
+  color: var(--orange);
 }
 
 .photo-card__text strong {

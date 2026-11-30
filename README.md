@@ -13,6 +13,9 @@ Vue 3, Vite, FastAPI, SQLAlchemy and MariaDB.
   that album without edit access.
 - Folder-style category navigation, photo upload, bulk operations and a swipeable
   photo viewer with search and EXIF camera/GPS information.
+- Editors and administrators can rate photos from 1 to 5 stars. Higher-rated photos
+  are preferred as album and category thumbnails, and ratings can be used to sort
+  or filter a view.
 - Dutch and English with browser-language detection and a remembered manual choice.
 - Installable PWA, an in-app notification inbox and optional Web Push alerts.
 

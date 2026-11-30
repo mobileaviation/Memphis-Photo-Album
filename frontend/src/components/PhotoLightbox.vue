@@ -1,10 +1,12 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { mediaUrl } from '../api'
+import api, { apiError, mediaUrl } from '../api'
 import { formatBytes, formatDate, formatDuration } from '../lib/format'
+import { useToastStore } from '../stores/toast'
 import Icon from './Icon.vue'
 import PhotoLocation from './PhotoLocation.vue'
 import PhotoCameraInfo from './PhotoCameraInfo.vue'
+import StarRating from './StarRating.vue'
 import { lockScroll, unlockScroll } from '../lib/scrollLock'
 import { t } from '../i18n'
 
@@ -14,8 +16,10 @@ const props = defineProps({
   startIndex: { type: Number, default: 0 },
   editable: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close', 'edit', 'delete'])
+const emit = defineEmits(['close', 'edit', 'delete', 'rated'])
 
+const toast = useToastStore()
+const ratingSaving = ref(false)
 const index = ref(0)
 const detailsOpen = ref(false)
 const imageLoading = ref(true)
@@ -77,6 +81,20 @@ async function toggleMotion() {
 }
 
 watch(() => current.value?.id, () => { stopMotion(); motionError.value = '' })
+
+async function setRating(value) {
+  if (!props.editable || !current.value || ratingSaving.value) return
+  ratingSaving.value = true
+  try {
+    const { data } = await api.patch(`/photos/${current.value.id}`, { rating: value })
+    emit('rated', data)
+    toast.success(t('Rating updated.'))
+  } catch (error) {
+    toast.error(apiError(error))
+  } finally {
+    ratingSaving.value = false
+  }
+}
 
 function onVideoError(event) {
   if (Number(event.target.dataset.photoId) !== current.value?.id) return
@@ -304,6 +322,7 @@ onBeforeUnmount(() => {
             <span v-if="current.category_name" class="lb-chip">
               <Icon name="folder" :size="13" /> {{ current.category_name }}
             </span>
+            <span v-if="current.rating" class="lb-chip"><Icon name="star" :size="13" /> {{ current.rating }}/5</span>
             <span v-if="dateLabel" class="lb-chip"><Icon name="camera" :size="13" /> {{ dateLabel }}</span>
             <span class="lb-hint hide-mobile">{{ $t('Use ← → to browse · Esc to close') }}</span>
           </footer>
@@ -322,6 +341,19 @@ onBeforeUnmount(() => {
 
           <p v-if="current.description" class="lightbox__desc">{{ current.description }}</p>
           <p v-else class="lightbox__desc lightbox__desc--muted">{{ $t('No description added yet.') }}</p>
+
+          <div class="lightbox__rating" :aria-busy="ratingSaving">
+            <span class="lightbox__rating-label">{{ $t('Rating') }}</span>
+            <StarRating
+              v-if="editable"
+              :model-value="current.rating || 0"
+              :editable="!ratingSaving"
+              :size="24"
+              @update:model-value="setRating"
+            />
+            <StarRating v-else-if="current.rating" :model-value="current.rating" :size="20" />
+            <span v-else class="lightbox__rating-empty">{{ $t('Not rated yet') }}</span>
+          </div>
 
           <dl class="lightbox__facts">
             <div v-if="current.is_video"><dt>{{ $t('Duration') }}</dt><dd>{{ formatDuration(current.duration_seconds) }}</dd></div>
@@ -665,6 +697,29 @@ onBeforeUnmount(() => {
 }
 
 .lightbox__desc--muted {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.lightbox__rating {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 2px dashed var(--ink);
+  border-radius: 10px;
+}
+
+.lightbox__rating-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.lightbox__rating-empty {
+  font-size: 0.8rem;
   color: var(--ink-soft);
   font-style: italic;
 }
