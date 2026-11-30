@@ -19,9 +19,10 @@ from sqlalchemy.orm import sessionmaker
 from app import media, piwigo_import as importer
 from app.database import Base
 from app.deps import require_admin
-from app.models import Album, Category, Photo, PiwigoCategoryMap, PiwigoImportJob, PiwigoMediaMap, User
+from app.models import Album, Category, Photo, PiwigoCategoryMap, PiwigoImportJob, PiwigoMediaMap, User, FaceScan
 from app.piwigo_client import PiwigoClient, PiwigoError, PiwigoFileError, _PinnedHTTP, _PinnedHTTPS, normalize_source, plain_text, resolve_address
 from app.routers import piwigo as routes
+from app.serializers import photo_out
 
 
 CATEGORIES = [
@@ -89,6 +90,35 @@ class ClientSecurityTests(unittest.TestCase):
         self.assertEqual(plain_text('<b>Trips &amp; friends</b><script>alert(1)</script>', 140), "Trips & friends")
         self.assertEqual(str(importer.parse_taken_at("2020-06-01 12:30:00")), "2020-06-01 12:30:00")
         self.assertIsNone(importer.parse_taken_at("0000-00-00 00:00:00"))
+
+    def test_source_author_prefers_photographer_and_sanitizes_credit(self):
+        client = PiwigoClient("https://example.com/")
+        with patch.object(client, "api") as api:
+            self.assertEqual(importer.source_author(
+                {"author": "<b>Jane &amp; John</b><script>bad()</script>", "added_by": 7}, client, {}
+            ), "Jane & John")
+            api.assert_not_called()
+        self.assertEqual(len(importer.source_author({"author": "x" * 300}, client, {})), 255)
+
+    def test_source_author_looks_up_uploader_once_and_checks_id(self):
+        client = PiwigoClient("https://example.com/")
+        cache = {}
+        with patch.object(client, "api", return_value={"users": [{"id": 7, "username": "<b>Original uploader</b>"}]}) as api:
+            for _ in range(2):
+                self.assertEqual(importer.source_author({"author": " ", "added_by": "7"}, client, cache), "Original uploader")
+            api.assert_called_once_with("pwg.users.getList", user_id=7, display="username", per_page=1, page=0)
+        with patch.object(client, "api", return_value={"users": [{"id": 8, "username": "Wrong person"}]}):
+            self.assertIsNone(importer.source_author({"added_by": 7}, client, {}))
+
+    def test_unavailable_uploader_lookup_is_optional_and_cached(self):
+        client = PiwigoClient("https://example.com/")
+        cache = {}
+        with patch.object(client, "api", side_effect=PiwigoError("Access denied")) as api:
+            for _ in range(2):
+                self.assertIsNone(importer.source_author({"added_by": 7}, client, cache))
+            api.assert_called_once()
+        for value in (None, "unknown", 0, -1):
+            self.assertIsNone(importer.source_author({"added_by": value}, client, {}))
 
     def test_pagination_honors_server_page_size_and_detects_repeated_pages(self):
         client = PiwigoClient("https://example.com/")
@@ -309,6 +339,60 @@ class ImportJobTests(unittest.TestCase):
         self.assertEqual(self.db.get(Photo, photo.id).title, "Local title")
         self.assertEqual(self.db.query(PiwigoCategoryMap).count(), 2)
         self.assertEqual(self.db.get(Category, root.id).name, "Local category")
+
+    def test_import_preserves_author_credit_without_changing_local_uploader(self):
+        original_api = self.client.api
+        def api(*args, **kwargs):
+            return dict(original_api(*args, **kwargs), author="<b>Original photographer</b>")
+        with patch.object(self.client, "api", side_effect=api):
+            result = self.run_job(self.job())
+        self.assertEqual(result.status, "completed")
+        for photo in self.db.query(Photo).all():
+            self.assertEqual(photo.source_author, "Original photographer")
+            self.assertEqual(photo.uploaded_by, self.admin.id)
+            self.assertEqual(photo_out(photo).uploader_name, "Original photographer")
+
+    def test_import_preserves_explicit_people_without_face_detection(self):
+        original_api = self.client.api
+        def api(*args, **kwargs):
+            return dict(original_api(*args, **kwargs), people=[{"name": "<b>Jane Doe</b>"}, "John", "Jane Doe", "jane doe"])
+        with patch.object(self.client, "api", side_effect=api), patch("app.faces.enqueue_scan") as enqueue:
+            result = self.run_job(self.job())
+        self.assertEqual(result.status, "completed")
+        enqueue.assert_not_called()
+        self.assertEqual(self.db.query(FaceScan).count(), 0)
+        self.assertEqual(photo_out(self.db.query(Photo).first()).people, ["Jane Doe", "John"])
+
+    def test_retry_backfills_credit_without_downloading_or_replacing_local_edits(self):
+        self.run_job(self.job())
+        photo = self.db.query(Photo).first()
+        photo.title = "Local title"
+        self.db.commit()
+        downloads = self.client.downloads
+        original_api = self.client.api
+        def api(*args, **kwargs):
+            return dict(original_api(*args, **kwargs), author="Original photographer")
+        with patch.object(self.client, "api", side_effect=api):
+            result = self.run_job(self.job())
+        self.assertEqual((result.imported, result.skipped), (0, 3))
+        self.assertEqual(self.client.downloads, downloads)
+        self.assertEqual(self.db.get(Photo, photo.id).title, "Local title")
+        self.assertEqual(self.db.get(Photo, photo.id).source_author, "Original photographer")
+
+    def test_missing_source_credit_falls_back_to_importing_user(self):
+        self.run_job(self.job())
+        photo = self.db.query(Photo).first()
+        self.assertIsNone(photo.source_author)
+        self.assertEqual(photo_out(photo).uploader_name, "Admin")
+
+    def test_retry_keeps_completed_items_if_credit_metadata_is_unavailable(self):
+        self.run_job(self.job())
+        downloads = self.client.downloads
+        with patch.object(self.client, "api", side_effect=PiwigoError("Access denied")):
+            result = self.run_job(self.job())
+        self.assertEqual(result.status, "completed")
+        self.assertEqual((result.imported, result.skipped), (0, 3))
+        self.assertEqual(self.client.downloads, downloads)
 
     def test_cancel_during_download_keeps_categories_but_no_partial_photo_files(self):
         job = self.job()

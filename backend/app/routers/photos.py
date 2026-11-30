@@ -18,7 +18,7 @@ from ..deps import ensure_album_access, get_current_user, require_editor, resolv
 from ..media import ImageError, absolute_media_path, delete_photo_files, store_image
 from ..live_photos import is_video_upload, pair_uploads, store_motion
 from ..videos import store_video
-from ..models import Category, Photo, User
+from ..models import Category, Photo, User, Person, PhotoFace, PhotoPerson
 from ..schemas import (
     BulkDeleteIn,
     BulkMoveIn,
@@ -30,6 +30,7 @@ from ..schemas import (
 )
 from ..serializers import descendant_ids, photo_out
 from ..notifications import notify_upload
+from ..faces import enqueue_scan
 
 router = APIRouter(prefix="/photos", tags=["photos"])
 
@@ -108,6 +109,8 @@ def list_photos(
                 Photo.description.like(term),
                 Photo.original_name.like(term),
                 Photo.tags.like(term),
+                Photo.faces.any(PhotoFace.person.has(Person.name.like(term)) & PhotoFace.dismissed.is_(False)),
+                Photo.person_links.any(PhotoPerson.person.has(Person.name.like(term))),
             )
         )
 
@@ -209,6 +212,8 @@ async def upload_photos(
 
     if created:
         db.flush()
+        for photo in created:
+            enqueue_scan(db, photo)
         notify_upload(db, album_id, category.id if category else None, user, len(created), first_photo_id=created[0].id,
                       video_count=sum(photo.mime_type.startswith("video/") for photo in created))
         db.commit()

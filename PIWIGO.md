@@ -36,9 +36,20 @@ categories, it is copied once into each category. These associations are tracked
 separately. Live Photo plugin-specific pairings are not reconstructed automatically;
 an image and a video exposed separately by Piwigo remain separate items.
 
+Photographer credit uses Piwigo's photo `author` first. If it is empty, the importer
+tries to resolve the original `added_by` uploader using the read-only user API,
+requesting only their username. This may require Piwigo administrator access;
+unavailable names do not prevent importing. The source name is displayed instead
+of the importing administrator, whose account remains recorded internally. No
+MeMenTos accounts are created or matched from these names.
+
 Piwigo user accounts, permissions, ratings, comments, favorites and private-category
 rules are **not** migrated. **Imported items follow the destination MeMenTos album's
 access permissions**, including any users already assigned to that album.
+
+Explicit person labels from a source/plugin `people` list can be preserved as
+photo metadata. Imports never run face detection or identity matching. See
+[face detection and manual labels](FACES.md).
 
 ## Progress, cancellation and retries
 
@@ -56,7 +67,9 @@ do not discard successful items. Fatal API/session failures stop the job.
 Reconnect and start the selection again to retry. Persistent source-ID mappings
 skip already imported associations in the same destination album. Local edits,
 renames and moves are not overwritten. This is an importer, not an ongoing sync;
-subsequent source edits to completed items are not reapplied. Unrelated local
+subsequent source edits to completed items are not reapplied. Retrying can fill in
+missing photographer/uploader credit without downloading the media again or
+overwriting existing credit. Unrelated local
 categories with the same name are not merged; a Piwigo suffix is added instead.
 
 Connections and Piwigo cookies stay only in server memory and expire for reuse

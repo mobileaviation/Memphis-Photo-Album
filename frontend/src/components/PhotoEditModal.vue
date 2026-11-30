@@ -132,6 +132,11 @@ async function save() {
           <span class="field__hint">{{ $t('Select the same star again to clear the rating.') }}</span>
         </div>
 
+        <div v-if="photo.people?.length" class="field">
+          <span class="field-label">{{ $t('People in photo') }}</span>
+          <span>{{ photo.people.join(', ') }}</span>
+        </div>
+
         <div class="field">
           <label for="photo-tags">{{ $t('Tags') }}</label>
           <input id="photo-tags" v-model="form.tags" class="input" maxlength="300" :placeholder="$t('summer, friends, golden hour')" />

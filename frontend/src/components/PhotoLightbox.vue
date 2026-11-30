@@ -7,6 +7,7 @@ import Icon from './Icon.vue'
 import PhotoLocation from './PhotoLocation.vue'
 import PhotoCameraInfo from './PhotoCameraInfo.vue'
 import StarRating from './StarRating.vue'
+import FaceReviewModal from './FaceReviewModal.vue'
 import { lockScroll, unlockScroll } from '../lib/scrollLock'
 import { t } from '../i18n'
 
@@ -20,6 +21,27 @@ const emit = defineEmits(['close', 'edit', 'delete', 'rated'])
 
 const toast = useToastStore()
 const ratingSaving = ref(false)
+const faceReviewOpen = ref(false)
+const scanningFaces = ref(false)
+
+async function detectFaces() {
+  if (!current.value || scanningFaces.value) return
+  scanningFaces.value = true
+  try {
+    await api.post('/faces/scan', { album_id: current.value.album_id, photo_ids: [current.value.id] })
+    faceReviewOpen.value = true
+  } catch (error) { toast.error(apiError(error)) }
+  finally { scanningFaces.value = false }
+}
+
+async function refreshPeople() {
+  if (!current.value) return
+  const id = current.value.id
+  try {
+    const { data } = await api.get(`/photos/${id}`)
+    emit('rated', data)
+  } catch (error) { toast.error(apiError(error)) }
+}
 const index = ref(0)
 const detailsOpen = ref(false)
 const imageLoading = ref(true)
@@ -80,7 +102,8 @@ async function toggleMotion() {
   }
 }
 
-watch(() => current.value?.id, () => { stopMotion(); motionError.value = '' })
+watch(() => current.value?.id, () => { stopMotion(); motionError.value = ''; faceReviewOpen.value = false })
+watch(() => props.open, (open) => { if (!open) faceReviewOpen.value = false })
 
 async function setRating(value) {
   if (!props.editable || !current.value || ratingSaving.value) return
@@ -393,6 +416,15 @@ onBeforeUnmount(() => {
 
           <PhotoCameraInfo v-if="!current.is_video" :photo="current" />
 
+          <div v-if="current.people?.length" class="lightbox__tags">
+            <span class="eyebrow">{{ $t('People in photo') }}</span>
+            <span v-for="name in current.people" :key="name" class="badge badge--muted">{{ name }}</span>
+          </div>
+          <div v-if="editable && !current.is_video" class="lightbox__actions">
+            <button type="button" class="btn btn--sm" :disabled="scanningFaces" @click="detectFaces">{{ $t('Detect faces') }}</button>
+            <button type="button" class="btn btn--sm" @click="faceReviewOpen = true">{{ $t('Review faces') }}</button>
+          </div>
+
           <div v-if="tags.length" class="lightbox__tags">
             <span v-for="tag in tags" :key="tag" class="badge badge--muted">#{{ tag }}</span>
           </div>
@@ -424,6 +456,8 @@ onBeforeUnmount(() => {
       </div>
     </Transition>
   </Teleport>
+  <FaceReviewModal v-if="current && editable" :open="open && faceReviewOpen" :album-id="current.album_id"
+    :photo-ids="[current.id]" @changed="refreshPeople" @close="faceReviewOpen = false; refreshPeople()" />
 </template>
 
 <style scoped>

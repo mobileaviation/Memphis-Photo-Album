@@ -142,6 +142,9 @@ onBeforeUnmount(() => {
                 <RouterLink v-if="auth.isAdmin" :to="{ name: 'piwigo-import' }" class="user-dropdown__item" @click="closeMenus">
                   <Icon name="download" :size="18" /> {{ $t('Import from Piwigo') }}
                 </RouterLink>
+                <RouterLink v-if="auth.isAdmin" :to="{ name: 'face-people' }" class="user-dropdown__item" @click="closeMenus">
+                  <Icon name="image" :size="18" /> {{ $t('Face labels and references') }}
+                </RouterLink>
                 <button class="user-dropdown__item" type="button" @click="openSearch">
                   <Icon name="search" :size="18" /> {{ $t('Search') }}
                 </button>
@@ -219,6 +222,9 @@ onBeforeUnmount(() => {
               </button>
               <RouterLink v-if="auth.isAdmin" :to="{ name: 'piwigo-import' }" class="mobile-nav__link" @click="closeMenus">
                 <Icon name="download" :size="22" /><span>{{ $t('Import from Piwigo') }}</span><Icon name="chevronRight" :size="18" />
+              </RouterLink>
+              <RouterLink v-if="auth.isAdmin" :to="{ name: 'face-people' }" class="mobile-nav__link" @click="closeMenus">
+                <Icon name="image" :size="22" /><span>{{ $t('Face labels and references') }}</span><Icon name="chevronRight" :size="18" />
               </RouterLink>
             </nav>
 

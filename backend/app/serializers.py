@@ -32,7 +32,9 @@ def photo_out(
 ) -> PhotoOut:
     if category_name is None and photo.category is not None:
         category_name = photo.category.name
-    if uploader_name is None and photo.uploader is not None:
+    if photo.source_author:
+        uploader_name = photo.source_author
+    elif uploader_name is None and photo.uploader is not None:
         uploader_name = photo.uploader.display_name
     return PhotoOut(
         id=photo.id,
@@ -53,6 +55,8 @@ def photo_out(
         height=photo.height,
         taken_at=photo.taken_at,
         rating=photo.rating,
+        people=sorted({face.person.name for face in photo.faces if face.person and not face.dismissed}
+                      | {link.person.name for link in photo.person_links}),
         latitude=photo.latitude,
         longitude=photo.longitude,
         iso=photo.iso,

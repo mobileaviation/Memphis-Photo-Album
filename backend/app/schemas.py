@@ -188,6 +188,7 @@ class PhotoOut(ORMModel):
     height: int | None = None
     taken_at: datetime | None = None
     rating: int = 0
+    people: list[str] = Field(default_factory=list)
     latitude: float | None = None
     longitude: float | None = None
     iso: int | None = None

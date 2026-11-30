@@ -11,6 +11,7 @@ def upgrade_schema(engine: Engine) -> None:
             "exposure_time": "DOUBLE", "aperture": "DOUBLE", "lens": "VARCHAR(255)",
             "motion_storage_key": "VARCHAR(255)", "motion_display_key": "VARCHAR(255)", "motion_original_name": "VARCHAR(255)",
             "duration_seconds": "DOUBLE",
+            "source_author": "VARCHAR(255)",
         }.items():
             if name not in columns:
                 connection.execute(text(f"ALTER TABLE photos ADD COLUMN IF NOT EXISTS {name} {sql_type} NULL"))

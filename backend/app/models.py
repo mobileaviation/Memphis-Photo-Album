@@ -161,6 +161,7 @@ class Photo(Base):
     tags: Mapped[str | None] = mapped_column(String(300), nullable=True)
     taken_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     rating: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    source_author: Mapped[str | None] = mapped_column(String(255), nullable=True)
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     iso: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -181,6 +182,48 @@ class Photo(Base):
         foreign_keys=[uploaded_by],
         viewonly=True,
     )
+    faces: Mapped[list["PhotoFace"]] = relationship(cascade="all, delete-orphan", passive_deletes=True, lazy="selectin")
+    person_links: Mapped[list["PhotoPerson"]] = relationship(cascade="all, delete-orphan", passive_deletes=True, lazy="selectin")
+
+
+class Person(Base):
+    __tablename__ = "photo_people"
+    __table_args__ = (Index("uq_photo_people_album_name", "album_id", "name_key", unique=True),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    name_key: Mapped[str] = mapped_column(String(512))
+
+
+class PhotoPerson(Base):
+    """Explicit person labels imported from source metadata, not inferred from faces."""
+    __tablename__ = "photo_person_labels"
+    photo_id: Mapped[int] = mapped_column(ForeignKey("photos.id", ondelete="CASCADE"), primary_key=True)
+    person_id: Mapped[int] = mapped_column(ForeignKey("photo_people.id", ondelete="CASCADE"), primary_key=True)
+    person: Mapped[Person] = relationship(lazy="joined")
+
+
+class PhotoFace(Base):
+    __tablename__ = "photo_faces"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    photo_id: Mapped[int] = mapped_column(ForeignKey("photos.id", ondelete="CASCADE"), index=True)
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("photo_people.id", ondelete="SET NULL"), nullable=True, index=True)
+    x: Mapped[float] = mapped_column(Float)
+    y: Mapped[float] = mapped_column(Float)
+    width: Mapped[float] = mapped_column(Float)
+    height: Mapped[float] = mapped_column(Float)
+    dismissed: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_reference: Mapped[bool] = mapped_column(Boolean, default=False)
+    person: Mapped[Person | None] = relationship(lazy="joined")
+
+
+class FaceScan(Base):
+    """Persistent, bounded work queue; no embeddings or identity matching."""
+    __tablename__ = "face_scans"
+    photo_id: Mapped[int] = mapped_column(ForeignKey("photos.id", ondelete="CASCADE"), primary_key=True)
+    status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
 class Notification(Base):

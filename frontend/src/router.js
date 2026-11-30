@@ -5,6 +5,12 @@ import { locale, t } from './i18n'
 
 const routes = [
   {
+    path: '/face-people',
+    name: 'face-people',
+    component: () => import('./views/FacePeopleView.vue'),
+    meta: { admin: true, title: 'Face labels and references' },
+  },
+  {
     path: '/activate',
     name: 'activate',
     component: () => import('./views/ActivateView.vue'),

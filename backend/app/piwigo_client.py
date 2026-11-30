@@ -195,7 +195,7 @@ class PiwigoClient:
             raise (PiwigoFileError if media else PiwigoError)("The Piwigo request failed. Check the URL, connection and TLS certificate.")
 
     def api(self, method: str, **params):
-        if method not in {"pwg.session.login", "pwg.categories.getList", "pwg.categories.getImages", "pwg.images.getInfo"}:
+        if method not in {"pwg.session.login", "pwg.categories.getList", "pwg.categories.getImages", "pwg.images.getInfo", "pwg.users.getList"}:
             raise PiwigoError("Unsupported Piwigo API operation.")
         body = urlencode({"method": method, **params}).encode()
         try:

@@ -17,6 +17,9 @@ Vue 3, Vite, FastAPI, SQLAlchemy and MariaDB.
   are preferred as album and category thumbnails, and ratings can be used to sort
   or filter a view.
 - Dutch and English with browser-language detection and a remembered manual choice.
+- Background face-region detection after uploads, manual people-tagging and an
+  administrator-managed reference gallery (up to five crops per person). No
+  automatic identification or face matching; see [face detection](FACES.md).
 - Installable PWA, an in-app notification inbox and optional Web Push alerts.
 
 ## Local setup (PowerShell)

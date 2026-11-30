@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import asyncio
+import threading
 from contextlib import suppress
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,6 +20,7 @@ from .seed import seed_database
 from .migrations import upgrade_schema
 from .notifications import initialize_push, run_push_worker
 from .piwigo_import import initialize_imports, shutdown_imports
+from .faces import initialize_face_scans, run_face_worker
 
 logging.basicConfig(
     level=logging.INFO,
@@ -40,11 +42,16 @@ async def lifespan(_: FastAPI):
         seed_database(db)
     initialize_push()
     initialize_imports()
+    initialize_face_scans()
+    face_stop = threading.Event()
+    face_worker = asyncio.create_task(run_face_worker(face_stop))
     push_worker = asyncio.create_task(run_push_worker())
     log.info("API ready. Media stored in %s", settings.media_root)
     try:
         yield
     finally:
+        face_stop.set()
+        await face_worker
         shutdown_imports()
         push_worker.cancel()
         with suppress(asyncio.CancelledError):

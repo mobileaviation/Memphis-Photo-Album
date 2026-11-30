@@ -194,6 +194,42 @@ def parse_taken_at(value):
         return None
 
 
+def source_people(info):
+    """Only explicit person labels exposed by a source/plugin, never guessed tags."""
+    rows = info.get("people", [])
+    if not isinstance(rows, list):
+        return []
+    return list(dict.fromkeys(name for row in rows[:100]
+                             if isinstance(row, (str, dict))
+                             if (name := plain_text(row.get("name") if isinstance(row, dict) else row, 160).strip())))
+
+
+def source_author(info, client, user_names):
+    """Prefer photographer credit; uploader lookup is optional and read-only."""
+    author = plain_text(info.get("author"), 255).strip()
+    if author:
+        return author
+    try:
+        user_id = int(info.get("added_by"))
+        if user_id <= 0:
+            return None
+    except (TypeError, ValueError):
+        return None
+    if user_id not in user_names:
+        user_names[user_id] = None
+        try:
+            result = client.api("pwg.users.getList", user_id=user_id, display="username", per_page=1, page=0)
+            rows = result_list(result.get("users") if isinstance(result, dict) else result, "user")
+            for row in rows:
+                if isinstance(row, dict) and str(row.get("id")) == str(user_id):
+                    user_names[user_id] = plain_text(row.get("username"), 255).strip() or None
+                    break
+        except PiwigoError:
+            # Reader/guest accounts often cannot inspect users. Keep importing.
+            pass
+    return user_names[user_id]
+
+
 def finish_job(job_id, status, error=None):
     with SessionLocal() as db:
         job = db.get(PiwigoImportJob, job_id)
@@ -240,15 +276,25 @@ def run_import(job_id: int, connection: Connection, stop=None):
             job.stage = "Importing media"
             db.commit()
             info_cache = {}
+            user_names = {}
             for category_id, image_id in work:
                 job = checkpoint(db, job_id, stop)
                 mapping = db.query(PiwigoMediaMap).filter_by(source_key=client.source_key, album_id=job.album_id, source_category_id=category_id, source_image_id=image_id).first()
-                if mapping and db.get(Photo, mapping.photo_id):
+                existing = db.get(Photo, mapping.photo_id) if mapping else None
+                if existing and existing.source_author:
                     job.skipped += 1
                     db.commit()
                     continue
                 if image_id not in info_cache:
-                    info = client.api("pwg.images.getInfo", image_id=image_id, comments_per_page=0)
+                    try:
+                        info = client.api("pwg.images.getInfo", image_id=image_id, comments_per_page=0)
+                    except PiwigoError:
+                        if not existing:
+                            raise
+                        # Missing attribution is not a reason to fail a completed item.
+                        job.skipped += 1
+                        db.commit()
+                        continue
                     if not isinstance(info, dict) or str(info.get("id")) != str(image_id):
                         raise PiwigoError("Piwigo returned invalid image metadata.")
                     # Do not retain full derivative/comment/category responses for
@@ -260,8 +306,15 @@ def run_import(job_id: int, connection: Connection, stop=None):
                         "description": plain_text(info.get("comment_raw") or info.get("comment"), 4000) or None,
                         "tags": ", ".join(plain_text(tag.get("name"), 100).replace(",", " ") for tag in result_list(info.get("tags"), "tag")[:100] if isinstance(tag, dict))[:300] or None,
                         "taken_at": parse_taken_at(str(info.get("date_creation") or "")[:64]),
+                        "source_author": source_author(info, client, user_names),
+                        "people": source_people(info),
                     }
                 info = info_cache[image_id]
+                if existing:
+                    existing.source_author = info["source_author"]
+                    job.skipped += 1
+                    db.commit()
+                    continue
                 job = checkpoint(db, job_id, stop)
                 name = info["file"]
                 job.current_file = name
@@ -279,9 +332,11 @@ def run_import(job_id: int, connection: Connection, stop=None):
                     taken = info["taken_at"]
                     if taken:
                         stored["taken_at"] = taken
-                    photo = Photo(album_id=job.album_id, category_id=targets[category_id], uploaded_by=job.user_id, title=info["title"], description=info["description"], tags=info["tags"], **stored)
+                    photo = Photo(album_id=job.album_id, category_id=targets[category_id], uploaded_by=job.user_id, source_author=info["source_author"], title=info["title"], description=info["description"], tags=info["tags"], **stored)
                     db.add(photo)
                     db.flush()
+                    from .faces import import_people_labels
+                    import_people_labels(db, photo, info["people"])
                     db.add(PiwigoMediaMap(source_key=client.source_key, album_id=job.album_id, source_category_id=category_id, source_image_id=image_id, photo_id=photo.id))
                     job.imported += 1
                     job.video_count += int(is_video)

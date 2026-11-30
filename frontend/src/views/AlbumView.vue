@@ -23,6 +23,7 @@ import PhotoLightbox from '../components/PhotoLightbox.vue'
 import UploadModal from '../components/UploadModal.vue'
 import { t } from '../i18n'
 import { useDirectMobilePicker } from '../lib/uploadFlow'
+import FaceReviewModal from '../components/FaceReviewModal.vue'
 
 const PAGE_SIZE = 36
 
@@ -45,11 +46,26 @@ const loadingMore = ref(false)
 const activeId = ref('root')
 const sort = ref('newest')
 const minRating = ref(0)
+const reviewOpen = ref(false)
+const reviewPhotoIds = ref([])
+const reviewCategory = ref(null)
+const reviewUncategorized = ref(false)
+let pendingUploadReview = []
+
 
 const selectionMode = ref(false)
 const selected = ref([])
 
 const uploadOpen = ref(false)
+watch(uploadOpen, (open) => {
+  if (!open && pendingUploadReview.length) {
+    reviewPhotoIds.value = pendingUploadReview
+    pendingUploadReview = []
+    reviewCategory.value = null
+    reviewUncategorized.value = false
+    reviewOpen.value = true
+  }
+})
 const uploader = ref(null)
 const lightbox = reactive({ open: false, index: 0 })
 const linkedPhoto = ref(null)
@@ -142,6 +158,8 @@ async function fetchPhotos(page = 1, append = false) {
 }
 
 async function init() {
+  reviewOpen.value = false
+  pendingUploadReview = []
   linkedRequestSeq++
   linkedPhoto.value = null
   lightbox.open = false
@@ -248,8 +266,35 @@ function openUpload() {
   else uploadOpen.value = true
 }
 
-async function onUploaded() {
+async function onUploaded(result) {
+  pendingUploadReview = (result?.photos || []).filter(photo => !photo.is_video).map(photo => photo.id)
+  if (!uploadOpen.value && pendingUploadReview.length) {
+    reviewPhotoIds.value = pendingUploadReview
+    pendingUploadReview = []
+    reviewCategory.value = null
+    reviewUncategorized.value = false
+    reviewOpen.value = true
+  }
   await Promise.all([loadTree(), loadAlbum(), fetchPhotos(1, false)])
+}
+
+function openFaceReview() {
+  reviewPhotoIds.value = []
+  reviewCategory.value = typeof activeId.value === 'number' ? activeId.value : null
+  reviewUncategorized.value = activeId.value === 'root'
+  reviewOpen.value = true
+}
+
+async function scanCategory() {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await api.post('/faces/scan', { album_id: albumId.value,
+      category_id: typeof activeId.value === 'number' ? activeId.value : null,
+      uncategorized: activeId.value === 'root', include_descendants: true })
+    openFaceReview()
+  } catch (error) { toast.error(apiError(error)) }
+  finally { busy.value = false }
 }
 
 function openCategoryCreate(parentId = null) {
@@ -489,6 +534,8 @@ onMounted(() => {
               </div>
 
               <div class="toolbar__tools">
+                <button v-if="canEdit" type="button" class="btn btn--sm" :disabled="busy" @click="scanCategory">{{ $t('Detect faces') }}</button>
+                <button v-if="canEdit" type="button" class="btn btn--sm btn--ghost" @click="openFaceReview">{{ $t('Review faces') }}</button>
                 <select v-model="sort" class="select sort-select" :aria-label="$t('Sort photos and videos')" @change="changeSort">
                   <option value="newest">{{ $t('Newest first') }}</option>
                   <option value="oldest">{{ $t('Oldest first') }}</option>
@@ -592,6 +639,10 @@ onMounted(() => {
       @show-progress="uploadOpen = true"
       @uploaded="onUploaded"
     />
+
+    <FaceReviewModal :open="reviewOpen" :album-id="albumId" :photo-ids="reviewPhotoIds"
+      :category-id="reviewCategory" :uncategorized="reviewUncategorized"
+      @close="reviewOpen = false; fetchPhotos(1, false)" />
 
     <CategoryModal
       :open="categoryForm.open"

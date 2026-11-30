@@ -4,6 +4,10 @@ import { storage } from './lib/storage'
 export const TOKEN_KEY = 'memphis.token'
 export const USER_KEY = 'memphis.user'
 
+export function faceCropUrl(id) {
+  return `${APP_BASE}api/faces/${encodeURIComponent(id)}/crop?token=${encodeURIComponent(storage.getItem(TOKEN_KEY) || '')}`
+}
+
 // Vite injects the deployment base path (for example /photos/).
 export const APP_BASE = import.meta.env.BASE_URL || '/'
 

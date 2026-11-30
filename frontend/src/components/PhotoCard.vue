@@ -90,6 +90,7 @@ function onDragStart(event) {
       <div class="photo-card__text">
         <strong>{{ label }}</strong>
         <span v-if="photo.uploader_name">{{ photo.uploader_name }}</span>
+        <span v-if="photo.people?.length">{{ photo.people.join(', ') }}</span>
       </div>
       <span
         v-if="photo.rating"
