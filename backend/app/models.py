@@ -10,6 +10,7 @@ from sqlalchemy import (
     Float,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     func,
@@ -214,6 +215,10 @@ class PhotoFace(Base):
     height: Mapped[float] = mapped_column(Float)
     dismissed: Mapped[bool] = mapped_column(Boolean, default=False)
     is_reference: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Local SFace embedding (unit-normalized float32, 128 values). Suggestions
+    # only; a person assignment still requires explicit user confirmation.
+    embedding: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    embedding_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     person: Mapped[Person | None] = relationship(lazy="joined")
 
 

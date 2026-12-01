@@ -66,9 +66,6 @@ asserts a working OpenCV detector, so cv2 must be importable
   `frontend/src/locales/nl.js` (or `en.js`); `scripts/test-i18n.mjs` enforces
   this. nl.js is the primary dictionary; en.js only holds keys whose English
   text differs from the key itself.
-- **Faces are detection-only by design**: no face matching or identity
-  recognition, ever; names are assigned manually and Piwigo imports never run
-  detection. See `FACES.md`. Do not "helpfully" add recognition.
 - Frontend test scripts parse `<script setup>` blocks out of SFC source and
   eval them with stubbed Vue APIs. Refactoring component internals can break
   them with no compile error — run them after touching components.

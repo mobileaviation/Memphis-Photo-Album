@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import ensure_album_access, get_current_user, require_admin, require_editor
-from ..faces import detector_available, enqueue_scan, find_or_create_person
+from ..faces import (detector_available, enqueue_scan, face_suggestions, find_or_create_person,
+                     recognition_available)
 from ..media import absolute_media_path
 from ..models import Album, Category, FaceScan, Person, Photo, PhotoFace, PhotoPerson, User
 from ..serializers import descendant_ids
@@ -146,9 +147,16 @@ def list_faces(album_id: int, category_id: int | None = None,
         query = query.filter(PhotoFace.person_id.is_(None))
     total = query.count()
     items = query.order_by(PhotoFace.id).offset((page - 1) * 60).limit(60).all()
+    suggestions = face_suggestions(db, album_id, items)
+    payload = []
+    for face in items:
+        item = face_out(face)
+        item["suggestions"] = suggestions.get(face.id, [])
+        payload.append(item)
     counts = Counter(status for (status,) in db.query(FaceScan.status).filter(FaceScan.photo_id.in_(ids)).all())
-    return {"items": [face_out(face) for face in items], "total": total, "page": page,
-            "scans": dict(counts), "detector_available": detector_available()}
+    return {"items": payload, "total": total, "page": page,
+            "scans": dict(counts), "detector_available": detector_available(),
+            "recognition_available": recognition_available()}
 
 
 @router.get("/faces/{face_id}/crop")

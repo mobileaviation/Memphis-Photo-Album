@@ -22,6 +22,13 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, str(default)))
+    except ValueError:
+        return default
+
+
 def _public_base_url() -> str:
     return os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
 
@@ -37,6 +44,8 @@ class Settings:
     secret_key: str
     token_expire_minutes: int
     media_root: Path
+    face_model_dir: Path
+    face_match_threshold: float
     max_upload_mb: int
     cors_origins: tuple[str, ...]
     app_name: str
@@ -75,6 +84,9 @@ def get_settings() -> Settings:
         media_root = Path(os.getenv("MEDIA_ROOT", str(BACKEND_DIR / "media")))
         if not media_root.is_absolute():
             media_root = (BACKEND_DIR / media_root).resolve()
+        face_model_dir = Path(os.getenv("FACE_MODEL_DIR", str(BACKEND_DIR / "models")))
+        if not face_model_dir.is_absolute():
+            face_model_dir = (BACKEND_DIR / face_model_dir).resolve()
         origins = tuple(
             o.strip()
             for o in os.getenv(
@@ -90,6 +102,8 @@ def get_settings() -> Settings:
             secret_key=os.getenv("SECRET_KEY", "change-me-in-production"),
             token_expire_minutes=_int("TOKEN_EXPIRE_MINUTES", 60 * 24 * 7),
             media_root=media_root,
+            face_model_dir=face_model_dir,
+            face_match_threshold=min(0.99, max(0.0, _float("FACE_MATCH_THRESHOLD", 0.363))),
             max_upload_mb=_int("MAX_UPLOAD_MB", 30),
             cors_origins=origins,
             app_name=os.getenv("APP_NAME", "MeMenTos"),

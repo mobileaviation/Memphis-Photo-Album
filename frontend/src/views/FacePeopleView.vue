@@ -90,7 +90,7 @@ onMounted(async () => {
   <AppShell>
     <section class="face-admin">
       <h1>{{ $t('Face labels and references') }}</h1>
-      <p>{{ $t('Detection finds face regions only. Names must be assigned manually; reference images are never used for identity matching.') }}</p>
+      <p>{{ $t('Face matching compares unnamed regions with the named faces in this album. Every suggestion must be confirmed in Review faces; nothing is labelled automatically.') }}</p>
       <p v-if="error" role="alert" class="alert">{{ error }}</p>
       <div class="face-admin-tools panel">
         <label for="face-album">{{ $t('Album') }}</label>
@@ -112,7 +112,7 @@ onMounted(async () => {
           <button type="button" class="btn btn--danger" :disabled="busy" @click="deleting = true">{{ $t('Delete person label') }}</button>
         </form>
         <h2>{{ $t('Reference images') }} ({{ person.references.length }}/5)</h2>
-        <p>{{ $t('Select up to five named face crops as a manual reference gallery. Originals are not modified.') }}</p>
+        <p>{{ $t('Select up to five named face crops as a curated reference gallery. All named faces in this album are used for local matching; originals are not modified.') }}</p>
         <div class="reference-grid">
           <article v-for="face in person.references" :key="face.id" class="face-reference">
             <img :src="faceCropUrl(face.id) + '&v=' + imageVersion" :alt="person.name" />

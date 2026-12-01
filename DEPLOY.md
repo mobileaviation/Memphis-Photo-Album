@@ -129,6 +129,9 @@ If you set a custom `MEDIA_ROOT` in `backend/.env`, keep it outside `/home` and
   `/opt/mementos` (configurable).
 - Creates a Python virtual environment in `/opt/mementos/.venv` and installs
   `backend/requirements.txt`.
+- Downloads the optional YuNet/SFace ONNX models into `/opt/mementos/backend/models`
+  and verifies their SHA-256. If the download fails, the deploy continues in
+  detection-only mode; rerun `backend/scripts/download_face_models.py` to retry.
 - Runs `npm ci` and `npm run build` in `frontend/`. The build uses the selected
   base path, so PWA assets, API calls, routing and the service worker all stay
   under that path.

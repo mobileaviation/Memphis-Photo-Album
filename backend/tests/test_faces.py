@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
 from fastapi import HTTPException, UploadFile
 from pydantic import ValidationError
 from PIL import Image
@@ -68,11 +69,21 @@ class FaceTests(unittest.TestCase):
         self.db.flush()
         return photo
 
-    def add_face(self, person=None, photo=None):
-        face = PhotoFace(photo_id=(photo or self.photo).id, x=0.1, y=0.1, width=0.3, height=0.5, person=person)
+    def add_face(self, person=None, photo=None, embedding=None):
+        face = PhotoFace(photo_id=(photo or self.photo).id, x=0.1, y=0.1, width=0.3, height=0.5, person=person,
+                         embedding=embedding,
+                         embedding_version=faces.MODEL_VERSION if embedding else None)
         self.db.add(face)
         self.db.commit()
         return face
+
+    def embedding(self, *values):
+        vectors = np.zeros(faces.EMBEDDING_SIZE, dtype=np.float32)
+        vectors[:len(values)] = values
+        norm = np.linalg.norm(vectors)
+        if norm:
+            vectors /= norm
+        return vectors.tobytes()
 
     def review(self, **changes):
         params = dict(album_id=self.album.id, category_id=None, photo_ids=[], person_id=None,
@@ -85,8 +96,8 @@ class FaceTests(unittest.TestCase):
         self.db.commit()
         self.assertFalse(faces.enqueue_scan(self.db, self.photo))
         self.assertEqual(self.db.query(PhotoFace).count(), 0)
-        regions = [(0.1, 0.1, 0.3, 0.5), (0.6, 0.1, 0.2, 0.4)]
-        with patch.object(faces, "detect_regions", return_value=regions):
+        regions = [(0.1, 0.1, 0.3, 0.5, None), (0.6, 0.1, 0.2, 0.4, None)]
+        with patch.object(faces, "detect_faces", return_value=regions):
             self.assertTrue(faces.process_next_scan())
             self.assertFalse(faces.process_next_scan())
         self.db.expire_all()
@@ -97,7 +108,7 @@ class FaceTests(unittest.TestCase):
         routes.set_reference(detected[0].id, routes.ReferenceIn(enabled=True), self.admin, self.db)
         faces.enqueue_scan(self.db, self.photo)
         self.db.commit()
-        with patch.object(faces, "detect_regions", return_value=regions):
+        with patch.object(faces, "detect_faces", return_value=regions):
             faces.process_next_scan()
         self.db.expire_all()
         self.assertEqual(self.db.query(PhotoFace).count(), 2)
@@ -107,7 +118,7 @@ class FaceTests(unittest.TestCase):
     def test_failed_scan_can_retry_and_interrupted_work_recovers(self):
         faces.enqueue_scan(self.db, self.photo)
         self.db.commit()
-        with patch.object(faces, "detect_regions", side_effect=OSError("private/path/secret")):
+        with patch.object(faces, "detect_faces", side_effect=OSError("private/path/secret")):
             faces.process_next_scan()
         self.db.expire_all()
         scan = self.db.get(FaceScan, self.photo.id)
@@ -246,6 +257,78 @@ class FaceTests(unittest.TestCase):
             for route in routes.router.routes:
                 if route.path == path:
                     self.assertTrue(any(item.call is routes.require_admin for item in route.dependant.dependencies))
+
+    def test_scan_stores_embeddings_without_naming_or_duplicating(self):
+        faces.enqueue_scan(self.db, self.photo)
+        self.db.commit()
+        embedding = self.embedding(1)
+        regions = [(0.1, 0.1, 0.3, 0.5, embedding), (0.6, 0.1, 0.2, 0.4, None)]
+        with patch.object(faces, "detect_faces", return_value=regions):
+            faces.process_next_scan()
+        self.db.expire_all()
+        detected = self.db.query(PhotoFace).order_by(PhotoFace.id).all()
+        self.assertEqual(len(detected), 2)
+        self.assertEqual(detected[0].embedding, embedding)
+        self.assertEqual(detected[0].embedding_version, faces.MODEL_VERSION)
+        self.assertIsNone(detected[0].person_id, "Matching never assigns a person automatically")
+        self.assertIsNone(detected[1].embedding)
+        faces.enqueue_scan(self.db, self.photo)
+        self.db.commit()
+        with patch.object(faces, "detect_faces", return_value=regions):
+            faces.process_next_scan()
+        self.db.expire_all()
+        self.assertEqual(self.db.query(PhotoFace).count(), 2)
+        self.assertEqual(self.db.query(PhotoFace).first().embedding, embedding)
+
+    def test_suggestions_use_named_faces_and_confirmation(self):
+        jane = faces.find_or_create_person(self.db, self.album.id, "Jane")
+        self.add_face(jane, embedding=self.embedding(1))
+        unnamed = self.add_face(photo=self.child_photo, embedding=self.embedding(1, 0.02))
+        item = next(row for row in self.review()["items"] if row["id"] == unnamed.id)
+        self.assertIsNone(item["person_id"], "A suggestion is not a label")
+        self.assertEqual(item["suggestions"][0]["person_id"], jane.id)
+        self.assertEqual(item["suggestions"][0]["name"], "Jane")
+        self.assertGreater(item["suggestions"][0]["score"], 0.9)
+        routes.assign_face(unnamed.id, routes.AssignIn(person_id=jane.id), self.editor, self.db)
+        self.db.expire_all()
+        confirmed = next(row for row in self.review()["items"] if row["id"] == unnamed.id)
+        self.assertEqual(confirmed["person_id"], jane.id)
+        self.assertEqual(confirmed["suggestions"], [])
+
+    def test_weak_and_ambiguous_suggestions_are_suppressed(self):
+        jane = faces.find_or_create_person(self.db, self.album.id, "Jane")
+        john = faces.find_or_create_person(self.db, self.album.id, "John")
+        self.add_face(jane, embedding=self.embedding(1))
+        different = self.add_face(photo=self.child_photo, embedding=self.embedding(0, 1))
+        item = next(row for row in self.review()["items"] if row["id"] == different.id)
+        self.assertEqual(item["suggestions"], [], "Similarity below the threshold is not suggested")
+        self.db.delete(different)
+        self.db.commit()
+        # Two named people score almost equally: do not guess between them.
+        self.add_face(john, embedding=self.embedding(1, 0.02))
+        ambiguous = self.add_face(photo=self.child_photo, embedding=self.embedding(1))
+        item = next(row for row in self.review()["items"] if row["id"] == ambiguous.id)
+        self.assertEqual(item["suggestions"], [])
+
+    def test_suggestions_do_not_cross_albums(self):
+        other_person = faces.find_or_create_person(self.db, self.other.id, "Other")
+        other_photo = Photo(album_id=self.other.id, storage_key="original.jpg", display_key="display.jpg",
+                            thumb_key="thumb.jpg", original_name="other.jpg", mime_type="image/jpeg")
+        self.db.add(other_photo)
+        self.db.flush()
+        self.add_face(other_person, photo=other_photo, embedding=self.embedding(1))
+        unnamed = self.add_face(photo=self.child_photo, embedding=self.embedding(1))
+        item = next(row for row in self.review()["items"] if row["id"] == unnamed.id)
+        self.assertEqual(item["suggestions"], [])
+
+    def test_startup_requeues_legacy_regions_for_embeddings(self):
+        face = self.add_face()
+        self.db.add(FaceScan(photo_id=face.photo_id, status="done"))
+        self.db.commit()
+        with patch.object(faces, "recognition_available", return_value=True):
+            faces.initialize_face_scans()
+        self.db.expire_all()
+        self.assertEqual(self.db.get(FaceScan, self.photo.id).status, "queued")
 
     def test_real_detector_loads_and_blank_image_has_no_faces(self):
         self.assertTrue(faces.detector_available())

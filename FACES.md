@@ -1,16 +1,24 @@
-# Face detection and manual people labels
+# Face detection, local matching suggestions and people labels
 
-MeMenTos detects **face regions**, not identities. It does not create face
-embeddings, compare people, suggest names, or recognize someone from reference
-images. Names are supplied by users or explicit source metadata.
+MeMenTos detects **face regions** and can suggest **who** an unnamed region
+belongs to. Detection and matching run on the server; no image leaves the
+installation and no external recognition service is called.
 
 ## Uploads and review
 
 Ordinary still-image and Live Photo uploads queue local detection automatically.
 Upload requests do not wait for detection. After the upload dialog closes, a
-review dialog shows background progress and detected face crops. Select a known
-person or enter a new name for each crop. Dismiss false positives. Video frames
-are not scanned.
+review dialog shows background progress and detected face crops. For each crop
+you can:
+
+- confirm the suggested person,
+- choose a known person from the album,
+- enter a new name, or
+- dismiss a false positive.
+
+A suggestion is never saved by itself. It only becomes a people label after you
+press **Confirm** (or save a manually chosen name). **Not this person** hides the
+suggestion for the current review session without changing the photo.
 
 Use **Review faces** to return later. **Detect faces** in the photo viewer queues
 a single photo; the category toolbar queues the current category and its
@@ -23,33 +31,68 @@ Names are stored as application photo metadata (`people` in the photo API), show
 in cards and details, and included in photo search. Original image bytes and EXIF
 are not changed. People lists are separate from login accounts and scoped to an
 album. Viewers may read photo names; album editors/admins may assign or clear
-names. Reference galleries never make private photos public.
+names. Suggestions are visible only to editors/admins in the review dialog.
+
+## How matching works
+
+- **Detection** uses OpenCV's YuNet ONNX model when installed. Without it, the
+  bundled Haar cascade still finds frontal-face regions.
+- **Matching** aligns each detected region with SFace and computes a 128-value
+  embedding. Embeddings are unit-normalized `float32` values stored as a 512-byte
+  column on the face region. The original image is never copied or modified.
+- **Gallery**: only named, non-dismissed face regions in the **same album** form
+  the gallery. Renaming or deleting a person immediately changes future
+  suggestions. Nothing crosses album boundaries.
+- **Suggestion**: the closest named person is shown with a cosine similarity
+  score. The default threshold is `0.363` (the official SFace threshold); a
+  near-tie between two people is suppressed instead of guessing. The threshold
+  can be changed with `FACE_MATCH_THRESHOLD`.
+- **Confirmation**: the API returns suggestions, but only an explicit
+  `PATCH /api/faces/{id}` with a person/name assigns a label. Background workers
+  never assign people.
+
+Embeddings are biometric data: they stay in the local database and are never
+included in media downloads, Piwigo exports or public responses. Deleting a face
+region or photo deletes its embedding. Removing a person keeps the photos and
+returns their regions to the unnamed review list.
+
+## Installation and operation
+
+Install `backend/requirements.txt`, then download the optional ONNX models once:
+
+```powershell
+python backend/scripts/download_face_models.py
+```
+
+The script verifies SHA-256 and stores `face_detection_yunet_2023mar.onnx` and
+`face_recognition_sface_2021dec.onnx` in `backend/models` (gitignored; override
+with `FACE_MODEL_DIR`). Restart the API afterwards so legacy regions are queued
+for an embedding backfill. If the models are absent, detection still works via the
+Haar fallback, the review dialog reports that matching is unavailable, and no
+suggestions are shown.
+
+Face crops are generated on demand from protected display images and are served
+only after the normal album-access check, with `private, no-store`. Detection and
+matching are approximate: profiles, small/occluded faces and look-alike people
+can produce misses or wrong suggestions, which is why confirmation is mandatory.
+
+On startup, the additive tables and `photo_faces.embedding` /
+`embedding_version` columns are created automatically. A single background worker
+processes the durable database queue; interrupted work is requeued on restart.
+Run one API worker, as with the existing Piwigo background importer. Failed scans
+show a review warning and may be retried with **Detect faces**. Missing OpenCV
+does not prevent uploading, but scans fail until requirements are installed.
 
 ## Administrator reference gallery
 
 Open **Face labels and references** in the administrator account menu (or mobile
-navigation). Choose an album and person
-to rename/delete a label, select or remove up to **five reference crops**, and edit
-crop coordinates. The five-image limit is enforced server-side under an album
-lock, including concurrent requests. Reference images are a manual gallery only,
-never biometric recognition inputs. Removing a person keeps the photos and
-returns their regions to the unnamed review list. Deleting a photo removes its
-regions, reference selections and queued scan.
-
-## Installation and operation
-
-Install `backend/requirements.txt` and restart the backend. Detection uses
-`opencv-python-headless` and its bundled frontal-face Haar cascade. No model
-download or external recognition service is used. Detection is approximate and
-can miss profiles, small/occluded faces or produce false positives.
-
-On startup, the additive tables are created automatically. A single background
-worker processes the durable database queue; interrupted work is requeued on
-restart. Run one API worker, as with the existing Piwigo background importer.
-Failed scans show a review warning and may be retried with **Detect faces**.
-Missing OpenCV does not prevent uploading, but scans fail until requirements are
-installed. Face crops are generated on demand from protected display images and
-are served only after the normal album-access check, with `private, no-store`.
+navigation). Choose an album and person to rename/delete a label, select or remove
+up to **five reference crops**, and edit crop coordinates. The five-image limit is
+enforced server-side under an album lock, including concurrent requests. The
+reference gallery is a curated view; all named faces in the album contribute to
+matching. Removing a person keeps the photos and returns their regions to the
+unnamed review list. Deleting a photo removes its regions, embeddings, reference
+selections and queued scan.
 
 ## Piwigo
 

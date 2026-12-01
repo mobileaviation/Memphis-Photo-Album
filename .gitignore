@@ -226,6 +226,7 @@ __marimo__/
 node_modules/
 /backend/vendor/
 /backend/media/
+/backend/models/
 .env.*
 !.env.example
 *.pem

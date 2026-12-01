@@ -30,6 +30,13 @@ def upgrade_schema(engine: Engine) -> None:
             foreign_keys = inspector.get_foreign_keys("notifications")
             if not any("first_photo_id" in key["constrained_columns"] for key in foreign_keys):
                 connection.execute(text("ALTER TABLE notifications ADD CONSTRAINT fk_notifications_first_photo FOREIGN KEY (first_photo_id) REFERENCES photos(id) ON DELETE SET NULL"))
+    if inspector.has_table("photo_faces"):
+        face_columns = {column["name"] for column in inspector.get_columns("photo_faces")}
+        with engine.begin() as connection:
+            if "embedding" not in face_columns:
+                connection.execute(text("ALTER TABLE photo_faces ADD COLUMN IF NOT EXISTS embedding BLOB NULL"))
+            if "embedding_version" not in face_columns:
+                connection.execute(text("ALTER TABLE photo_faces ADD COLUMN IF NOT EXISTS embedding_version VARCHAR(32) NULL"))
     if inspector.has_table("push_subscriptions"):
         subscription_columns = {column["name"] for column in inspector.get_columns("push_subscriptions")}
         if "locale" not in subscription_columns:

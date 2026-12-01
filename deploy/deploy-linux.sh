@@ -473,6 +473,18 @@ install_python_dependencies() {
   ok "Python dependencies installed."
 }
 
+install_face_models() {
+  install -d -m 0755 "$APP_DIR/backend/models"
+  chown "$APP_USER:$APP_USER" "$APP_DIR/backend/models"
+  log "Downloading optional face-matching models ..."
+  if runuser -u "$APP_USER" -- env HOME="$APP_DIR" \
+    "$VENV/bin/python" "$APP_DIR/backend/scripts/download_face_models.py"; then
+    ok "Face-matching models installed."
+  else
+    warn "Face-matching models could not be downloaded; the app will run in detection-only mode."
+  fi
+}
+
 build_frontend() {
   log "Installing frontend dependencies and building for ${BASE_PATH} ..."
   (
@@ -2074,6 +2086,7 @@ main() {
   fetch_source
   write_env_file
   install_python_dependencies
+  install_face_models
   build_frontend
   create_database
   set_ownership

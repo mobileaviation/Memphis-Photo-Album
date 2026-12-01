@@ -11,3 +11,12 @@ export function faceReviewParams({ albumId, photoIds = [], categoryId = null, un
 export function scansPending(scans = {}) {
   return (scans.queued || 0) + (scans.running || 0)
 }
+
+export function bestSuggestion(face) {
+  return Array.isArray(face?.suggestions) && face.suggestions.length ? face.suggestions[0] : null
+}
+
+export function matchPercent(score) {
+  const value = Number(score)
+  return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value * 100))) : 0
+}
