@@ -1,4 +1,5 @@
 import asyncio
+import importlib.util
 import io
 import subprocess
 import sys
@@ -332,11 +333,20 @@ class FaceTests(unittest.TestCase):
         self.db.expire_all()
         self.assertEqual(self.db.get(FaceScan, self.photo.id).status, "queued")
 
-    def test_model_downloader_uses_only_the_standard_library(self):
+    def test_model_downloader_is_stdlib_only_and_lfs_aware(self):
         script = Path(__file__).resolve().parent.parent / "scripts" / "download_face_models.py"
         result = subprocess.run([sys.executable, "-S", str(script), "--help"],
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
+        spec = importlib.util.spec_from_file_location("download_face_models", script)
+        downloader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(downloader)
+        # raw.githubusercontent.com serves a Git LFS pointer for these models.
+        self.assertIn("/opencv_zoo/raw/", downloader.DEFAULT_BASE_URL)
+        pointer = Path(self.temp.name) / "lfs-pointer"
+        pointer.write_bytes(b"version https://git-lfs.github.com/spec/v1\noid sha256:abc\n")
+        self.assertTrue(downloader.is_lfs_pointer(pointer))
+        self.assertFalse(downloader.is_lfs_pointer(Path(self.temp.name) / "display.jpg"))
 
     def test_real_detector_loads_and_blank_image_has_no_faces(self):
         self.assertTrue(faces.detector_available())

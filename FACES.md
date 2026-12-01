@@ -66,10 +66,18 @@ python backend/scripts/download_face_models.py
 
 The script verifies SHA-256 and stores `face_detection_yunet_2023mar.onnx` and
 `face_recognition_sface_2021dec.onnx` in `backend/models` (gitignored; override
-with `FACE_MODEL_DIR`). Restart the API afterwards so legacy regions are queued
-for an embedding backfill. If the models are absent, detection still works via the
-Haar fallback, the review dialog reports that matching is unavailable, and no
-suggestions are shown.
+with `FACE_MODEL_DIR`). It uses only the Python standard library, resolves the
+Git LFS files through GitHub, retries transient failures and falls back to
+`curl`/`wget`. Restart the API afterwards so legacy regions are queued for an
+embedding backfill.
+
+If the host cannot reach GitHub (firewall, proxy, TLS inspection or broken
+IPv6), set `FACE_MODEL_BASE_URL` in `backend/.env` to a mirror with the same
+layout, or copy both `.onnx` files into the model directory manually and run
+`download_face_models.py --check`. The deploy script warns and continues in
+detection-only mode when the download fails. If the models are absent,
+detection still works via the Haar fallback, the review dialog reports that
+matching is unavailable, and no suggestions are shown.
 
 Face crops are generated on demand from protected display images and are served
 only after the normal album-access check, with `private, no-store`. Detection and
