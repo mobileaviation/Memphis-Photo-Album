@@ -1,5 +1,7 @@
 import asyncio
 import io
+import subprocess
+import sys
 import tempfile
 import unittest
 from dataclasses import replace
@@ -329,6 +331,12 @@ class FaceTests(unittest.TestCase):
             faces.initialize_face_scans()
         self.db.expire_all()
         self.assertEqual(self.db.get(FaceScan, self.photo.id).status, "queued")
+
+    def test_model_downloader_uses_only_the_standard_library(self):
+        script = Path(__file__).resolve().parent.parent / "scripts" / "download_face_models.py"
+        result = subprocess.run([sys.executable, "-S", str(script), "--help"],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_real_detector_loads_and_blank_image_has_no_faces(self):
         self.assertTrue(faces.detector_available())

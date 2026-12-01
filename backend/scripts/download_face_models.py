@@ -11,13 +11,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import sys
+import os
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-from app.config import settings  # noqa: E402
+BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 MODELS = {
     "face_detection_yunet_2023mar.onnx": (
@@ -33,6 +31,12 @@ MODELS = {
 }
 
 
+def model_dir() -> Path:
+    """Resolve FACE_MODEL_DIR the same way app.config does, without importing it."""
+    path = Path(os.getenv("FACE_MODEL_DIR", str(BACKEND_DIR / "models")))
+    return path if path.is_absolute() else (BACKEND_DIR / path).resolve()
+
+
 def digest(path: Path) -> str:
     checksum = hashlib.sha256()
     with path.open("rb") as source:
@@ -41,8 +45,8 @@ def digest(path: Path) -> str:
     return checksum.hexdigest()
 
 
-def install(name: str, url: str, expected: str, size: int, force: bool) -> None:
-    target = settings.face_model_dir / name
+def install(directory: Path, name: str, url: str, expected: str, size: int, force: bool) -> None:
+    target = directory / name
     if target.is_file() and target.stat().st_size == size and digest(target) == expected:
         print(f"OK      {target}")
         return
@@ -66,10 +70,11 @@ def main() -> None:
     parser.add_argument("--force", action="store_true", help="replace existing files")
     parser.add_argument("--check", action="store_true", help="only verify installed models")
     args = parser.parse_args()
-    settings.face_model_dir.mkdir(parents=True, exist_ok=True)
+    directory = model_dir()
+    directory.mkdir(parents=True, exist_ok=True)
     missing = []
     for name, (url, expected, size) in MODELS.items():
-        target = settings.face_model_dir / name
+        target = directory / name
         if args.check:
             if not target.is_file():
                 missing.append(name)
@@ -78,7 +83,7 @@ def main() -> None:
             else:
                 print(f"OK      {target}")
             continue
-        install(name, url, expected, size, args.force)
+        install(directory, name, url, expected, size, args.force)
     if missing:
         print("Missing or invalid: " + ", ".join(missing))
         raise SystemExit(1)
