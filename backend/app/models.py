@@ -215,8 +215,12 @@ class PhotoFace(Base):
     height: Mapped[float] = mapped_column(Float)
     dismissed: Mapped[bool] = mapped_column(Boolean, default=False)
     is_reference: Mapped[bool] = mapped_column(Boolean, default=False)
-    # Local SFace embedding (unit-normalized float32, 128 values). Suggestions
-    # only; a person assignment still requires explicit user confirmation.
+    # Set after an automatic or manual label change. The matcher never
+    # auto-confirms a locked region again, so a user correction always sticks.
+    label_locked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Local SFace embedding (unit-normalized float32, 128 values). Strong,
+    # unambiguous matches may be confirmed automatically; weaker matches remain
+    # suggestions until a user confirms them.
     embedding: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     embedding_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     person: Mapped[Person | None] = relationship(lazy="joined")

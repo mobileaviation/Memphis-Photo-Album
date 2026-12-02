@@ -37,6 +37,8 @@ def upgrade_schema(engine: Engine) -> None:
                 connection.execute(text("ALTER TABLE photo_faces ADD COLUMN IF NOT EXISTS embedding BLOB NULL"))
             if "embedding_version" not in face_columns:
                 connection.execute(text("ALTER TABLE photo_faces ADD COLUMN IF NOT EXISTS embedding_version VARCHAR(32) NULL"))
+            if "label_locked" not in face_columns:
+                connection.execute(text("ALTER TABLE photo_faces ADD COLUMN IF NOT EXISTS label_locked BOOLEAN NOT NULL DEFAULT 0"))
     if inspector.has_table("push_subscriptions"):
         subscription_columns = {column["name"] for column in inspector.get_columns("push_subscriptions")}
         if "locale" not in subscription_columns:

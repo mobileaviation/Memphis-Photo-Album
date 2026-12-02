@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import ensure_album_access, get_current_user, require_admin, require_editor
-from ..faces import (detector_available, enqueue_scan, face_suggestions, find_or_create_person,
-                     recognition_available)
+from ..faces import (auto_confirm_faces, detector_available, enqueue_scan, face_suggestions,
+                     find_or_create_person, recognition_available)
 from ..media import absolute_media_path
 from ..models import Album, Category, FaceScan, Person, Photo, PhotoFace, PhotoPerson, User
 from ..serializers import descendant_ids
@@ -192,6 +192,12 @@ def assign_face(face_id: int, payload: AssignIn, user: User = Depends(require_ed
         face.is_reference = False
     face.person = person
     face.dismissed = payload.dismissed
+    face.label_locked = True
+    if person is not None:
+        # A newly named face can make other unnamed regions in the album strong
+        # enough to label without review.
+        db.flush()
+        auto_confirm_faces(db, photo.album_id)
     db.commit()
     return face_out(face)
 
@@ -259,7 +265,8 @@ def delete_person(person_id: int, user: User = Depends(require_admin), db: Sessi
         raise HTTPException(404, "Person not found.")
     ensure_album_access(db, user, person.album_id, write=True)
     db.query(Album).filter_by(id=person.album_id).with_for_update().one()
-    db.query(PhotoFace).filter_by(person_id=person.id).update({"person_id": None, "is_reference": False})
+    db.query(PhotoFace).filter_by(person_id=person.id).update(
+        {"person_id": None, "is_reference": False, "label_locked": True})
     db.query(PhotoPerson).filter_by(person_id=person.id).delete()
     db.delete(person)
     db.commit()

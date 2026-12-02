@@ -1,8 +1,9 @@
-# Face detection, local matching suggestions and people labels
+# Face detection, local matching and people labels
 
-MeMenTos detects **face regions** and can suggest **who** an unnamed region
-belongs to. Detection and matching run on the server; no image leaves the
-installation and no external recognition service is called.
+MeMenTos detects **face regions** and matches **who** an unnamed region belongs
+to. Strong, unambiguous matches are labelled automatically; weaker matches are
+shown as suggestions. Detection and matching run on the server; no image leaves
+the installation and no external recognition service is called.
 
 ## Uploads and review
 
@@ -16,8 +17,10 @@ you can:
 - enter a new name, or
 - dismiss a false positive.
 
-A suggestion is never saved by itself. It only becomes a people label after you
-press **Confirm** (or save a manually chosen name). **Not this person** hides the
+A match at or above the automatic threshold (70% by default) with a clear lead
+over the next person is saved immediately and no longer appears in the unnamed
+review list. Weaker suggestions only become a people label after you press
+**Confirm** (or save a manually chosen name). **Not this person** hides a weaker
 suggestion for the current review session without changing the photo.
 
 Use **Review faces** to return later. **Detect faces** in the photo viewer queues
@@ -44,12 +47,20 @@ names. Suggestions are visible only to editors/admins in the review dialog.
   the gallery. Renaming or deleting a person immediately changes future
   suggestions. Nothing crosses album boundaries.
 - **Suggestion**: the closest named person is shown with a cosine similarity
-  score. The default threshold is `0.363` (the official SFace threshold); a
-  near-tie between two people is suppressed instead of guessing. The threshold
-  can be changed with `FACE_MATCH_THRESHOLD`.
-- **Confirmation**: the API returns suggestions, but only an explicit
-  `PATCH /api/faces/{id}` with a person/name assigns a label. Background workers
-  never assign people.
+  score. The default suggestion threshold is `0.363` (the official SFace
+  threshold); a near-tie between two people is suppressed instead of guessing.
+  The threshold can be changed with `FACE_MATCH_THRESHOLD`.
+- **Automatic confirmation**: during scanning, and whenever a face is named
+  manually, an unnamed region is labelled when its best match is at least
+  `FACE_AUTO_CONFIRM_THRESHOLD` (default `0.70`) and leads the runner-up by the
+  ambiguity margin. The auto-confirm threshold can never be lower than the
+  suggestion threshold.
+- **Manual confirmation**: weaker or ambiguous matches remain suggestions until
+  an explicit `PATCH /api/faces/{id}` with a person/name assigns a label.
+- **Corrections stick**: naming, clearing or dismissing a region locks it, so a
+  later scan or restart never auto-confirms that same region again. A startup
+  sweep applies the new behaviour once to existing unnamed regions that have
+  never been edited.
 
 Embeddings are biometric data: they stay in the local database and are never
 included in media downloads, Piwigo exports or public responses. Deleting a face
@@ -82,11 +93,13 @@ matching is unavailable, and no suggestions are shown.
 Face crops are generated on demand from protected display images and are served
 only after the normal album-access check, with `private, no-store`. Detection and
 matching are approximate: profiles, small/occluded faces and look-alike people
-can produce misses or wrong suggestions, which is why confirmation is mandatory.
+can produce misses or wrong labels. Automatic confirmation is therefore limited
+to high-confidence, unambiguous matches; weaker suggestions still require review.
 
 On startup, the additive tables and `photo_faces.embedding` /
-`embedding_version` columns are created automatically. A single background worker
-processes the durable database queue; interrupted work is requeued on restart.
+`embedding_version` / `label_locked` columns are created automatically. A single
+background worker processes the durable database queue; interrupted work is
+requeued on restart.
 Run one API worker, as with the existing Piwigo background importer. Failed scans
 show a review warning and may be retried with **Detect faces**. Missing OpenCV
 does not prevent uploading, but scans fail until requirements are installed.

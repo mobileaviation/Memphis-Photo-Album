@@ -73,7 +73,8 @@ physical device needs the Mac's LAN address or the public server URL.
   camera capture on Android. Live Photo/video playback opens in the platform
   player.
 - Face review for editors: unnamed faces, SFace suggestions with confidence,
-  confirm/dismiss, manual naming, person rename/delete for admins, and an
+  automatic confirmation of strong (70%+) unambiguous matches, confirm/dismiss
+  for weaker suggestions, manual naming, person rename/delete for admins, and an
   album scan trigger.
 - Notification inbox with unread state and mark-all-read.
 

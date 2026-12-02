@@ -245,6 +245,7 @@ class FaceTests(unittest.TestCase):
         self.assertEqual(self.db.query(Photo).count(), 2)
         self.assertEqual(self.db.query(PhotoPerson).count(), 0)
         self.assertIsNone(self.db.get(PhotoFace, face.id).person_id)
+        self.assertTrue(self.db.get(PhotoFace, face.id).label_locked)
 
     def test_deleting_photo_cascades_regions_and_scan(self):
         self.add_face()
@@ -273,7 +274,7 @@ class FaceTests(unittest.TestCase):
         self.assertEqual(len(detected), 2)
         self.assertEqual(detected[0].embedding, embedding)
         self.assertEqual(detected[0].embedding_version, faces.MODEL_VERSION)
-        self.assertIsNone(detected[0].person_id, "Matching never assigns a person automatically")
+        self.assertIsNone(detected[0].person_id, "No named gallery exists yet, so no automatic label")
         self.assertIsNone(detected[1].embedding)
         faces.enqueue_scan(self.db, self.photo)
         self.db.commit()
@@ -283,15 +284,109 @@ class FaceTests(unittest.TestCase):
         self.assertEqual(self.db.query(PhotoFace).count(), 2)
         self.assertEqual(self.db.query(PhotoFace).first().embedding, embedding)
 
-    def test_suggestions_use_named_faces_and_confirmation(self):
+    def test_scan_auto_confirms_strong_unambiguous_match(self):
+        jane = faces.find_or_create_person(self.db, self.album.id, "Jane")
+        self.add_face(jane, embedding=self.embedding(1))
+        photo = self.add_photo()
+        faces.enqueue_scan(self.db, photo)
+        self.db.commit()
+        regions = [(0.1, 0.1, 0.3, 0.5, self.embedding(1, 0.02))]
+        with patch.object(faces, "detect_faces", return_value=regions):
+            faces.process_next_scan()
+        self.db.expire_all()
+        detected = self.db.query(PhotoFace).filter_by(photo_id=photo.id).one()
+        self.assertEqual(detected.person_id, jane.id)
+        self.assertTrue(detected.label_locked)
+        self.assertFalse(detected.is_reference)
+
+    def test_scan_keeps_weak_and_ambiguous_matches_for_review(self):
+        jane = faces.find_or_create_person(self.db, self.album.id, "Jane")
+        self.add_face(jane, embedding=self.embedding(1))
+        weak_photo = self.add_photo()
+        faces.enqueue_scan(self.db, weak_photo)
+        self.db.commit()
+        with patch.object(faces, "detect_faces",
+                          return_value=[(0.1, 0.1, 0.3, 0.5, self.embedding(1, 1.5))]):
+            faces.process_next_scan()
+        self.db.expire_all()
+        weak = self.db.query(PhotoFace).filter_by(photo_id=weak_photo.id).one()
+        self.assertIsNone(weak.person_id)
+        item = next(row for row in self.review()["items"] if row["id"] == weak.id)
+        self.assertEqual(item["suggestions"][0]["person_id"], jane.id)
+
+        john = faces.find_or_create_person(self.db, self.album.id, "John")
+        self.add_face(john, embedding=self.embedding(1, 0.02))
+        ambiguous_photo = self.add_photo()
+        faces.enqueue_scan(self.db, ambiguous_photo)
+        self.db.commit()
+        with patch.object(faces, "detect_faces",
+                          return_value=[(0.1, 0.1, 0.3, 0.5, self.embedding(1))]):
+            faces.process_next_scan()
+        self.db.expire_all()
+        ambiguous = self.db.query(PhotoFace).filter_by(photo_id=ambiguous_photo.id).one()
+        self.assertIsNone(ambiguous.person_id)
+        item = next(row for row in self.review()["items"] if row["id"] == ambiguous.id)
+        self.assertEqual(item["suggestions"], [])
+
+    def test_startup_sweep_auto_confirms_existing_strong_matches(self):
         jane = faces.find_or_create_person(self.db, self.album.id, "Jane")
         self.add_face(jane, embedding=self.embedding(1))
         unnamed = self.add_face(photo=self.child_photo, embedding=self.embedding(1, 0.02))
+        self.assertEqual(faces.auto_confirm_existing_faces(), 1)
+        self.db.expire_all()
+        self.assertEqual(self.db.get(PhotoFace, unnamed.id).person_id, jane.id)
+
+    def test_manual_clear_locks_an_auto_label_against_reconfirmation(self):
+        jane = faces.find_or_create_person(self.db, self.album.id, "Jane")
+        self.add_face(jane, embedding=self.embedding(1))
+        target = self.add_face(photo=self.child_photo, embedding=self.embedding(1, 0.02))
+        self.assertEqual(faces.auto_confirm_faces(self.db, self.album.id), 1)
+        self.db.commit()
+        routes.assign_face(target.id, routes.AssignIn(), self.editor, self.db)
+        self.db.expire_all()
+        self.assertIsNone(self.db.get(PhotoFace, target.id).person_id)
+        self.assertEqual(faces.auto_confirm_faces(self.db, self.album.id), 0)
+        self.db.commit()
+        self.db.expire_all()
+        self.assertIsNone(self.db.get(PhotoFace, target.id).person_id)
+
+    def test_manual_assignment_auto_confirms_matching_faces_in_album(self):
+        target = self.add_face(embedding=self.embedding(1))
+        match = self.add_face(photo=self.child_photo, embedding=self.embedding(1, 0.02))
+        weak = self.add_face(photo=self.child_photo, embedding=self.embedding(1, 1.5))
+        routes.assign_face(target.id, routes.AssignIn(name="Jane"), self.editor, self.db)
+        self.db.expire_all()
+        target = self.db.get(PhotoFace, target.id)
+        match = self.db.get(PhotoFace, match.id)
+        weak = self.db.get(PhotoFace, weak.id)
+        self.assertEqual(match.person_id, target.person_id)
+        self.assertIsNone(weak.person_id)
+        item = next(row for row in self.review()["items"] if row["id"] == weak.id)
+        self.assertEqual(item["suggestions"][0]["person_id"], target.person_id)
+
+    def test_auto_confirmation_does_not_cross_albums(self):
+        other_person = faces.find_or_create_person(self.db, self.other.id, "Other")
+        other_photo = Photo(album_id=self.other.id, storage_key="original.jpg", display_key="display.jpg",
+                            thumb_key="thumb.jpg", original_name="other.jpg", mime_type="image/jpeg")
+        self.db.add(other_photo)
+        self.db.flush()
+        self.add_face(other_person, photo=other_photo, embedding=self.embedding(1))
+        unnamed = self.add_face(photo=self.child_photo, embedding=self.embedding(1))
+        self.assertEqual(faces.auto_confirm_faces(self.db, self.album.id), 0)
+        self.db.commit()
+        self.db.expire_all()
+        self.assertIsNone(self.db.get(PhotoFace, unnamed.id).person_id)
+
+    def test_suggestions_use_named_faces_and_confirmation(self):
+        jane = faces.find_or_create_person(self.db, self.album.id, "Jane")
+        self.add_face(jane, embedding=self.embedding(1))
+        # Below the 70% auto-confirm threshold but above the suggestion threshold.
+        unnamed = self.add_face(photo=self.child_photo, embedding=self.embedding(1, 1.5))
         item = next(row for row in self.review()["items"] if row["id"] == unnamed.id)
         self.assertIsNone(item["person_id"], "A suggestion is not a label")
         self.assertEqual(item["suggestions"][0]["person_id"], jane.id)
         self.assertEqual(item["suggestions"][0]["name"], "Jane")
-        self.assertGreater(item["suggestions"][0]["score"], 0.9)
+        self.assertGreater(item["suggestions"][0]["score"], 0.5)
         routes.assign_face(unnamed.id, routes.AssignIn(person_id=jane.id), self.editor, self.db)
         self.db.expire_all()
         confirmed = next(row for row in self.review()["items"] if row["id"] == unnamed.id)

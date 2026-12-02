@@ -21,8 +21,9 @@ Vue 3, Vite, FastAPI, SQLAlchemy and MariaDB.
   or filter a view.
 - Dutch and English with browser-language detection and a remembered manual choice.
 - Background face-region detection and on-device matching against named faces in
-  the same album. Matches are suggestions only and always require confirmation;
-  an administrator-managed reference gallery holds up to five crops per person.
+  the same album. Strong, unambiguous matches (70% or higher by default) are
+  labelled automatically; weaker matches remain suggestions for review. An
+  administrator-managed reference gallery holds up to five crops per person.
   See [face detection and matching](FACES.md).
 - Installable PWA, an in-app notification inbox and optional Web Push alerts.
 

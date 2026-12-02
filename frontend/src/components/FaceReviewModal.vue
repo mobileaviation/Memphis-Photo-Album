@@ -104,7 +104,7 @@ onBeforeUnmount(() => { generation++; clearTimeout(timer) })
 
 <template>
   <BaseModal :open="open" title="Review detected faces" size="lg" @close="emit('close')">
-    <p>{{ $t('Face matching suggests a person from the named faces in this album. Suggestions are never saved automatically; confirm one to apply the name.') }}</p>
+    <p>{{ $t('Strong, unambiguous matches are saved automatically. Weaker suggestions are only applied after you confirm one.') }}</p>
     <p v-if="!available" class="alert" role="alert">{{ $t('Face detector unavailable. Install the backend requirements and restart the API.') }}</p>
     <p v-if="!recognition" class="alert" role="alert">{{ $t('Face matching model unavailable. Detection still works; install the optional ONNX models to show suggestions.') }}</p>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>

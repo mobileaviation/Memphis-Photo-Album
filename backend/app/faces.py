@@ -1,8 +1,9 @@
-"""Local face-region detection and on-device matching suggestions.
+"""Local face-region detection and on-device matching.
 
 Detection and matching never run in an HTTP request. Named face regions form an
-album-scoped gallery; unnamed regions only receive suggestions, and a suggestion
-becomes a label exclusively after an explicit user confirmation.
+album-scoped gallery. An unnamed region is labelled automatically only when the
+best match is both strong (``FACE_AUTO_CONFIRM_THRESHOLD``, 70% by default) and
+unambiguous; weaker matches remain suggestions until a user confirms them.
 """
 from __future__ import annotations
 
@@ -186,16 +187,9 @@ def _vector(value):
     return vector
 
 
-def face_suggestions(db, album_id, faces):
-    """Best named-person match per unnamed face, or {} when none passes.
-
-    Suggestions are derived at read time from current named regions in the same
-    album, so naming or renaming a person immediately affects the review list.
-    """
+def _named_gallery(db, album_id):
+    """Return ``({person_id: matrix}, {person_id: name})`` for the album gallery."""
     import numpy as np
-    if not any(not face.person_id and not face.dismissed and face.embedding_version == MODEL_VERSION
-               and face.embedding for face in faces):
-        return {}
     candidates = db.query(PhotoFace).join(Photo, Photo.id == PhotoFace.photo_id).filter(
         Photo.album_id == album_id, PhotoFace.person_id.is_not(None),
         PhotoFace.dismissed.is_(False), PhotoFace.embedding_version == MODEL_VERSION,
@@ -208,8 +202,37 @@ def face_suggestions(db, album_id, faces):
         galleries.setdefault(candidate.person_id, []).append(vector)
         names[candidate.person_id] = candidate.person.name if candidate.person else ""
     if not galleries:
+        return {}, {}
+    return {person_id: np.vstack(vectors) for person_id, vectors in galleries.items()}, names
+
+
+def _best_match(vector, matrices, threshold):
+    """Return ``(score, person_id)`` when the best match is strong and clear."""
+    import numpy as np
+    scores = sorted(((float(np.max(matrix @ vector)), person_id)
+                     for person_id, matrix in matrices.items()), reverse=True)
+    score, person_id = scores[0]
+    if score < threshold:
+        return None
+    if len(scores) > 1 and score - scores[1][0] < MIN_MARGIN:
+        return None
+    return score, person_id
+
+
+def face_suggestions(db, album_id, faces):
+    """Best named-person match per unnamed face, or {} when none passes.
+
+    Suggestions are derived at read time from current named regions in the same
+    album, so naming or renaming a person immediately affects the review list.
+    Matches at or above the auto-confirm threshold are labelled elsewhere and
+    are therefore not returned as suggestions.
+    """
+    if not any(not face.person_id and not face.dismissed and face.embedding_version == MODEL_VERSION
+               and face.embedding for face in faces):
         return {}
-    matrices = {person_id: np.vstack(vectors) for person_id, vectors in galleries.items()}
+    matrices, names = _named_gallery(db, album_id)
+    if not matrices:
+        return {}
     suggestions = {}
     for face in faces:
         if face.person_id or face.dismissed or face.embedding_version != MODEL_VERSION:
@@ -217,18 +240,72 @@ def face_suggestions(db, album_id, faces):
         vector = _vector(face.embedding)
         if vector is None:
             continue
-        scores = sorted(((float(np.max(matrix @ vector)), person_id)
-                         for person_id, matrix in matrices.items()), reverse=True)
-        score, person_id = scores[0]
-        if score < settings.face_match_threshold:
+        match = _best_match(vector, matrices, settings.face_match_threshold)
+        if match is None:
             continue
-        if len(scores) > 1 and score - scores[1][0] < MIN_MARGIN:
-            continue
+        score, person_id = match
         suggestions[face.id] = [{
             "person_id": person_id, "name": names[person_id], "score": round(score, 4),
             "confidence": "strong" if score >= 0.5 else "possible",
         }]
     return suggestions
+
+
+def auto_confirm_faces(db, album_id, faces=None, limit=None):
+    """Assign the best named person to strong, unambiguous unnamed faces.
+
+    Uses the same album-scoped gallery and ambiguity margin as suggestions. Only
+    unnamed, non-dismissed regions with a current embedding are eligible. The
+    caller is responsible for committing the transaction.
+    """
+    if faces is None:
+        query = db.query(PhotoFace).join(Photo, Photo.id == PhotoFace.photo_id).filter(
+            Photo.album_id == album_id, PhotoFace.person_id.is_(None),
+            PhotoFace.dismissed.is_(False), PhotoFace.label_locked.is_(False),
+            PhotoFace.embedding_version == MODEL_VERSION,
+            PhotoFace.embedding.is_not(None)).order_by(PhotoFace.id)
+        if limit is not None:
+            query = query.limit(limit)
+        faces = query.all()
+    else:
+        faces = [face for face in faces if not face.person_id and not face.dismissed
+                 and not face.label_locked and face.embedding_version == MODEL_VERSION
+                 and face.embedding]
+    if not faces:
+        return 0
+    matrices, _ = _named_gallery(db, album_id)
+    if not matrices:
+        return 0
+    threshold = max(settings.face_match_threshold, settings.face_auto_confirm_threshold)
+    confirmed = 0
+    for face in faces:
+        vector = _vector(face.embedding)
+        if vector is None:
+            continue
+        match = _best_match(vector, matrices, threshold)
+        if match is None:
+            continue
+        face.person_id = match[1]
+        face.label_locked = True
+        confirmed += 1
+    return confirmed
+
+
+def auto_confirm_existing_faces(limit=10000):
+    """One-time startup sweep for regions detected before auto-confirmation."""
+    with SessionLocal() as db:
+        album_ids = [album_id for (album_id,) in db.query(Photo.album_id).join(
+            PhotoFace, PhotoFace.photo_id == Photo.id).filter(
+            PhotoFace.person_id.is_(None), PhotoFace.dismissed.is_(False),
+            PhotoFace.label_locked.is_(False), PhotoFace.embedding_version == MODEL_VERSION,
+            PhotoFace.embedding.is_not(None)).distinct().all()]
+        confirmed = 0
+        for album_id in album_ids:
+            if confirmed >= limit:
+                break
+            confirmed += auto_confirm_faces(db, album_id, limit=limit - confirmed)
+            db.commit()
+        return confirmed
 
 
 def process_next_scan():
@@ -266,6 +343,7 @@ def process_next_scan():
                                  embedding=embedding, embedding_version=version)
                 db.add(face)
                 existing.append(face)
+            auto_confirm_faces(db, photo.album_id, existing)
             scan.status, scan.error = "done", None
             db.commit()
     except Exception:
@@ -297,6 +375,12 @@ def initialize_face_scans():
 
 
 async def run_face_worker(stop):
+    try:
+        confirmed = await asyncio.to_thread(auto_confirm_existing_faces)
+        if confirmed:
+            log.info("Auto-confirmed %s existing face labels", confirmed)
+    except Exception:
+        log.warning("Existing face auto-confirmation failed")
     while not stop.is_set():
         try:
             worked = await asyncio.to_thread(process_next_scan)

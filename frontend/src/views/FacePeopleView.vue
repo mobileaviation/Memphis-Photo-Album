@@ -90,7 +90,7 @@ onMounted(async () => {
   <AppShell>
     <section class="face-admin">
       <h1>{{ $t('Face labels and references') }}</h1>
-      <p>{{ $t('Face matching compares unnamed regions with the named faces in this album. Every suggestion must be confirmed in Review faces; nothing is labelled automatically.') }}</p>
+      <p>{{ $t('Face matching compares unnamed regions with the named faces in this album. Strong, unambiguous matches are labelled automatically; weaker suggestions must be confirmed in Review faces.') }}</p>
       <p v-if="error" role="alert" class="alert">{{ error }}</p>
       <div class="face-admin-tools panel">
         <label for="face-album">{{ $t('Album') }}</label>

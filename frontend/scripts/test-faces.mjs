@@ -71,7 +71,7 @@ const deps = {
 const review = new Function(...Object.keys(deps), `${script}\nreturn { load, assign, confirmSuggestion, ignoreSuggestion, suggestionFor, ignored, faces, error }`)(...Object.values(deps))
 await review.load()
 assert.equal(review.faces.value.length, 2)
-assert.equal(review.faces.value[0].choice, '', 'A suggestion never becomes a label automatically')
+assert.equal(review.faces.value[0].choice, '', 'The frontend does not apply a suggestion without confirmation')
 assert.equal(scheduled, 1, 'Pending jobs continue polling')
 assert.equal(review.suggestionFor(review.faces.value[0]).name, 'Jane')
 assert.equal(matchPercent(review.suggestionFor(review.faces.value[0]).score), 82)

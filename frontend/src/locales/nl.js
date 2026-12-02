@@ -1,8 +1,8 @@
 export default {
   'Enter a person name.': 'Vul een persoonsnaam in.',
-  'Face matching suggests a person from the named faces in this album. Suggestions are never saved automatically; confirm one to apply the name.': 'Gezichtsherkenning stelt een persoon voor op basis van de benoemde gezichten in dit album. Suggesties worden nooit automatisch opgeslagen; bevestig er één om de naam toe te passen.',
+  'Strong, unambiguous matches are saved automatically. Weaker suggestions are only applied after you confirm one.': 'Sterke, ondubbelzinnige matches worden automatisch opgeslagen. Zwakkere suggesties worden pas toegepast nadat je er één bevestigt.',
   'Face matching model unavailable. Detection still works; install the optional ONNX models to show suggestions.': 'Het gezichtsherkenningsmodel is niet beschikbaar. Detectie werkt nog; installeer de optionele ONNX-modellen om suggesties te tonen.',
-  'Face matching compares unnamed regions with the named faces in this album. Every suggestion must be confirmed in Review faces; nothing is labelled automatically.': 'Gezichtsherkenning vergelijkt naamloze gezichten met de benoemde gezichten in dit album. Elke suggestie moet je bevestigen in Gezichten beoordelen; niets wordt automatisch gelabeld.',
+  'Face matching compares unnamed regions with the named faces in this album. Strong, unambiguous matches are labelled automatically; weaker suggestions must be confirmed in Review faces.': 'Gezichtsherkenning vergelijkt naamloze gezichten met de benoemde gezichten in dit album. Sterke, ondubbelzinnige matches worden automatisch gelabeld; zwakkere suggesties moet je bevestigen in Gezichten beoordelen.',
   'Likely {name}': 'Waarschijnlijk {name}',
   'Confirm {name}': 'Bevestig {name}',
   'Not this person': 'Niet deze persoon',

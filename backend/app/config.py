@@ -60,6 +60,7 @@ class Settings:
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_timeout_seconds: int = 15
+    face_auto_confirm_threshold: float = 0.70
 
 
 def _build_database_url() -> str:
@@ -97,13 +98,18 @@ def get_settings() -> Settings:
         )
         public_base_url = _public_base_url()
         mail_domain = _mail_domain(public_base_url)
+        match_threshold = min(0.99, max(0.0, _float("FACE_MATCH_THRESHOLD", 0.363)))
+        # Automatic labels are only safe for clearly stronger matches. Keep the
+        # auto-confirm threshold at or above the suggestion threshold.
+        auto_confirm_threshold = min(0.99, max(match_threshold, _float("FACE_AUTO_CONFIRM_THRESHOLD", 0.70)))
         _settings = Settings(
             database_url=_build_database_url(),
             secret_key=os.getenv("SECRET_KEY", "change-me-in-production"),
             token_expire_minutes=_int("TOKEN_EXPIRE_MINUTES", 60 * 24 * 7),
             media_root=media_root,
             face_model_dir=face_model_dir,
-            face_match_threshold=min(0.99, max(0.0, _float("FACE_MATCH_THRESHOLD", 0.363))),
+            face_match_threshold=match_threshold,
+            face_auto_confirm_threshold=auto_confirm_threshold,
             max_upload_mb=_int("MAX_UPLOAD_MB", 30),
             cors_origins=origins,
             app_name=os.getenv("APP_NAME", "MeMenTos"),
