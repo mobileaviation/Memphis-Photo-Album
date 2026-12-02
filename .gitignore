@@ -240,3 +240,12 @@ node_modules/
 # The upstream Python template ignores lib/; these are frontend source files.
 !frontend/src/lib/
 !frontend/src/lib/**
+
+# Kotlin Multiplatform mobile client
+/mobile/.gradle/
+/mobile/.kotlin/
+/mobile/local.properties
+/mobile/**/build/
+/mobile/iosApp/*.xcodeproj/
+/mobile/iosApp/DerivedData/
+*.hprof

@@ -11,6 +11,9 @@ Vue 3, Vite, FastAPI, SQLAlchemy and MariaDB.
   `PUBLIC_BASE_URL` in `backend/.env` (see [deployment mail settings](DEPLOY.md#account-activation-e-mail)).
 - Members organize categories and photos in their assigned album; viewers browse
   that album without edit access.
+- Native Android and iOS apps (Kotlin Multiplatform + Compose Multiplatform) in
+  [`mobile/`](mobile/README.md): sign-in, albums/categories, gallery, viewer,
+  upload, ratings, metadata editing and face review.
 - Folder-style category navigation, photo upload, bulk operations and a swipeable
   photo viewer with search and EXIF camera/GPS information.
 - Editors and administrators can rate photos from 1 to 5 stars. Higher-rated photos
@@ -126,6 +129,26 @@ The generated VAPID signing key at `backend/.vapid-private.pem` must remain priv
 and persistent across deployments. Set a real contact address in `VAPID_SUBJECT`.
 Notifications are scoped to current album access. Phone notifications require
 explicit permission on every device and are delivered best-effort.
+
+## Native mobile apps (Android and iOS)
+
+The `mobile/` directory contains a Kotlin Multiplatform client that talks to the
+same `/api` backend. The shared Compose UI runs on Android phones/tablets and on
+iOS through a small SwiftUI host. It supports sign-in, albums and category
+filters, photo grids, a zoomable viewer, gallery/camera upload, ratings and
+metadata editing, face review and the notification inbox.
+
+```powershell
+cd mobile
+$env:JAVA_HOME = 'C:\path\to\jdk-17'
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\gradlew.bat :composeApp:assembleDebug
+```
+
+iOS builds require macOS/Xcode; generate the host project with XcodeGen as
+described in [`mobile/README.md`](mobile/README.md). The current backend still
+uses Web Push only, so the native apps show the notification inbox but background
+push needs FCM/APNs support (tracked as the next mobile backend increment).
 
 ## Tests
 

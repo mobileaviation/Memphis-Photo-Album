@@ -24,6 +24,12 @@ Get-ChildItem scripts -Filter 'test-*.mjs' | ForEach-Object {
 # Builds. Both root and sub-path must compile.
 npm run build
 $env:MEMENTOS_BASE_PATH='/photos/'; npm run build   # sub-path variant; reset env after
+
+# Native mobile (Kotlin Multiplatform + Compose), from mobile/.
+# Needs JDK 17 and Android SDK 35; iOS needs macOS/Xcode and is skipped here.
+$env:JAVA_HOME = 'C:\path\to\jdk-17'
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\gradlew.bat :composeApp:assembleDebug
 ```
 
 Also: `python frontend/scripts/test_branding.py` from the repo root (after a
