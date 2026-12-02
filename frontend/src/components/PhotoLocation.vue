@@ -64,10 +64,14 @@ watch(() => props.photo.id, () => { mapOpen.value = false })
   <BaseModal :open="mapOpen" title="Photo location" :subtitle="coordinates" size="lg" :layer="140"
     @close="mapOpen = false">
     <div v-if="mapOpen && hasLocation" class="location-map">
+      <!-- OSM requires a Referer. Send only the app origin, never photo URLs or
+           tokens, even when a reverse proxy sets a restrictive default policy. -->
+      <img v-for="tile in tiles" :key="tile.key" :src="tile.url" alt=""
+        class="location-map__tile" referrerpolicy="origin"
+        :style="{ left: `${tile.x / 512 * 100}%`, top: `${tile.y / 384 * 100}%` }"
+        @error="failedTiles = true" />
       <svg class="location-map__image" viewBox="0 0 512 384" role="img"
         :aria-label="$t('OpenStreetMap showing the photo location at {coordinates}', { coordinates })">
-        <image v-for="tile in tiles" :key="tile.key" :href="tile.url" :x="tile.x" :y="tile.y"
-          width="256" height="256" @error="failedTiles = true" />
         <g transform="translate(256 192)">
           <path d="M0 0C-6-9-17-18-17-29a17 17 0 1 1 34 0C17-18 6-9 0 0Z"
             fill="#ff4d6d" stroke="#1b1b1f" stroke-width="2.5" />
@@ -89,7 +93,8 @@ watch(() => props.photo.id, () => { mapOpen.value = false })
 .photo-location { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .photo-location > span { overflow-wrap: anywhere; }
 .location-map { position: relative; overflow: hidden; border: 2.5px solid var(--ink); border-radius: 14px; background: #efe7d6; }
-.location-map__image { display: block; width: 100%; height: auto; }
+.location-map__tile { position: absolute; width: 50%; height: 66.66666667%; max-width: none; }
+.location-map__image { position: relative; display: block; width: 100%; height: auto; pointer-events: none; }
 .location-map__credit { position: absolute; right: 0; bottom: 0; padding: 3px 6px; background: #fff; color: #222; font-size: 0.7rem; }
 .map-note { color: var(--ink-soft); font-size: 0.8rem; margin: 12px 0 0; }
 </style>

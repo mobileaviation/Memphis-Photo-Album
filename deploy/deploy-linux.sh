@@ -1473,7 +1473,7 @@ nginx_proxy_common() {
         add_header Cache-Control "public, max-age=31536000, immutable" always;
         add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Content-Type-Options "nosniff" always;
-        add_header Referrer-Policy "same-origin" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         add_header X-Frame-Options "DENY" always;
     }
 
@@ -1481,7 +1481,7 @@ nginx_proxy_common() {
         proxy_pass http://mementos_backend;
         add_header Strict-Transport-Security "max-age=31536000" always;
         add_header X-Content-Type-Options "nosniff" always;
-        add_header Referrer-Policy "same-origin" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         add_header X-Frame-Options "DENY" always;
     }
 EOF
@@ -1617,7 +1617,7 @@ location ^~ ${BASE_PREFIX}assets/ {
     add_header Cache-Control "public, max-age=31536000, immutable" always;
     add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header Referrer-Policy "same-origin" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header X-Frame-Options "DENY" always;
 }
 
@@ -1642,7 +1642,7 @@ location ^~ ${BASE_PREFIX} {
     proxy_request_buffering off;
     add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Content-Type-Options "nosniff" always;
-    add_header Referrer-Policy "same-origin" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header X-Frame-Options "DENY" always;
 }
 EOF

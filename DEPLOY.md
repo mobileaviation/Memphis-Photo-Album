@@ -157,6 +157,15 @@ The nginx configuration allows 256 MB request bodies, streams uploads to the
 backend, uses long proxy timeouts for video processing, adds long-lived caching
 for hashed `/assets/` files and does not cache `/api/` responses.
 
+OpenStreetMap tiles require a browser `Referer`. The generated nginx config uses
+`Referrer-Policy: strict-origin-when-cross-origin`; tile images explicitly send
+only the app origin, not photo paths or tokens. If an older deployment shows
+“403 Access blocked”, redeploy the updated frontend and rerun the deployment
+script to refresh nginx. For manually managed nginx configs, replace
+`Referrer-Policy "same-origin"` with `"strict-origin-when-cross-origin"`, validate
+with `sudo nginx -t`, then reload nginx. Update/reload the installed PWA as well;
+existing blocked tiles may remain in the browser cache until they expire.
+
 ## Non-interactive example
 
 ```bash
