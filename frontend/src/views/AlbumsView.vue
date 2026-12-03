@@ -225,7 +225,7 @@ onMounted(load)
           <RouterLink
             v-for="photo in stats.recent"
             :key="photo.id"
-            :to="{ name: 'album', params: { id: photo.album_id } }"
+            :to="{ name: 'album', params: { id: photo.album_id }, query: { photo: photo.id } }"
             class="recent__item"
             :title="photo.title || photo.original_name"
           >
