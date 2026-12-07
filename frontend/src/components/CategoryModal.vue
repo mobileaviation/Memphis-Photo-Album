@@ -4,6 +4,7 @@ import api, { apiError } from '../api'
 import { useToastStore } from '../stores/toast'
 import BaseModal from './BaseModal.vue'
 import Icon from './Icon.vue'
+import CategoryThumbnailPicker from './CategoryThumbnailPicker.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -16,7 +17,7 @@ const emit = defineEmits(['close', 'saved', 'request-delete'])
 
 const toast = useToastStore()
 const saving = ref(false)
-const form = reactive({ name: '', description: '', parentId: '', sortOrder: 0 })
+const form = reactive({ name: '', description: '', parentId: '', sortOrder: 0, thumbnailPhotoIds: [] })
 
 const isEdit = computed(() => Boolean(props.category))
 const title = computed(() => (isEdit.value ? 'Edit category' : 'New category'))
@@ -30,11 +31,13 @@ watch(
       form.description = props.category.description || ''
       form.parentId = props.category.parent_id ? String(props.category.parent_id) : ''
       form.sortOrder = props.category.sort_order || 0
+      form.thumbnailPhotoIds = [...(props.category.thumbnail_photo_ids || [])]
     } else {
       form.name = ''
       form.description = ''
       form.parentId = props.parentId ? String(props.parentId) : ''
       form.sortOrder = 0
+      form.thumbnailPhotoIds = []
     }
   },
 )
@@ -53,6 +56,7 @@ async function save() {
       sort_order: Number(form.sortOrder) || 0,
     }
     if (isEdit.value) {
+      payload.thumbnail_photo_ids = [...form.thumbnailPhotoIds]
       await api.patch(`/categories/${props.category.id}`, payload)
       toast.success('Category updated.')
     } else {
@@ -118,6 +122,8 @@ async function save() {
         <input id="category-order" v-model.number="form.sortOrder" class="input" type="number" min="0" max="9999" />
         <span class="field__hint">{{ $t('Lower numbers appear first. Leave 0 to add it at the end.') }}</span>
       </div>
+      <CategoryThumbnailPicker v-if="open && isEdit" :key="category.id"
+        v-model="form.thumbnailPhotoIds" :album-id="albumId" :category-id="category.id" :disabled="saving" />
     </form>
 
     <template #footer>

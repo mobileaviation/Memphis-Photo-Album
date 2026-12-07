@@ -76,7 +76,9 @@ def album_out(db: Session, album: Album) -> AlbumOut:
         db.query(func.count(Category.id)).filter(Category.album_id == album.id).scalar() or 0
     )
     member_count = db.query(func.count(User.id)).filter(User.album_id == album.id).scalar() or 0
-    latest = (
+    manual = db.query(Photo).filter(Photo.id == album.thumbnail_photo_id,
+                                    Photo.album_id == album.id).first() if album.thumbnail_photo_id else None
+    latest = manual or (
         db.query(Photo)
         .filter(Photo.album_id == album.id)
         .order_by(Photo.rating.desc(), Photo.created_at.desc(), Photo.id.desc())
@@ -94,6 +96,7 @@ def album_out(db: Session, album: Album) -> AlbumOut:
         member_count=member_count,
         cover_photo_id=latest.id if latest else None,
         cover_version=str(int(latest.updated_at.timestamp())) if latest and latest.updated_at else None,
+        thumbnail_photo_id=manual.id if manual else None,
     )
 
 
@@ -142,6 +145,31 @@ def build_category_tree(db: Session, album_id: int) -> list[CategoryOut]:
             )
         )
 
+    # Resolve all manual previews in one query. Revalidate subtree membership
+    # when reading, so deleted/moved photos never remain stale category covers.
+    category_by_id = {category.id: category for category in categories}
+    chosen_ids = {photo_id for category in categories for photo_id in (category.thumbnail_photo_ids or [])}
+    chosen_photos = {photo.id: photo for photo in db.query(Photo).filter(
+        Photo.album_id == album_id, Photo.id.in_(chosen_ids)).all()} if chosen_ids else {}
+
+    def belongs_to_subtree(photo, category_id):
+        current = photo.category_id
+        seen = set()
+        while current in category_by_id and current not in seen:
+            if current == category_id:
+                return True
+            seen.add(current)
+            current = category_by_id[current].parent_id
+        return False
+
+    manual_previews = {}
+    for category in categories:
+        selected = [chosen_photos[photo_id] for photo_id in (category.thumbnail_photo_ids or [])
+                    if photo_id in chosen_photos and belongs_to_subtree(chosen_photos[photo_id], category.id)]
+        manual_previews[category.id] = [CategoryPreviewPhoto(
+            id=photo.id, version=str(int(photo.updated_at.timestamp())) if photo.updated_at else None)
+            for photo in selected[:preview_limit]]
+
     nodes: dict[int, CategoryOut] = {}
     for category in categories:
         nodes[category.id] = CategoryOut(
@@ -154,6 +182,7 @@ def build_category_tree(db: Session, album_id: int) -> list[CategoryOut]:
             photo_count=int(counts.get(category.id, 0)),
             total_photos=0,
             preview_photos=list(previews_by_category.get(category.id, [])),
+            thumbnail_photo_ids=[photo.id for photo in manual_previews[category.id]],
             children=[],
         )
 
@@ -175,7 +204,7 @@ def build_category_tree(db: Session, album_id: int) -> list[CategoryOut]:
                     child.preview_photos[: preview_limit - len(node_previews)]
                 )
         node.total_photos = total
-        node.preview_photos = node_previews[:preview_limit]
+        node.preview_photos = manual_previews[node.id] or node_previews[:preview_limit]
         return total
 
     for root in roots:

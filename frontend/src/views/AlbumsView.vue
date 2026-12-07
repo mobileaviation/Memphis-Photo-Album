@@ -8,6 +8,7 @@ import AppShell from '../components/AppShell.vue'
 import BaseModal from '../components/BaseModal.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import Icon from '../components/Icon.vue'
+import CategoryThumbnailPicker from '../components/CategoryThumbnailPicker.vue'
 import { t } from '../i18n'
 
 const toast = useToastStore()
@@ -21,7 +22,7 @@ const saving = ref(false)
 const deleteTarget = ref(null)
 const deleting = ref(false)
 
-const form = reactive({ name: '', description: '', accent: 'pink' })
+const form = reactive({ name: '', description: '', accent: 'pink', thumbnailPhotoIds: [] })
 
 const modalTitle = computed(() => (editing.value ? 'Edit album' : 'Create a new album'))
 const statsTiles = computed(() => [
@@ -52,6 +53,7 @@ function openCreate() {
   form.name = ''
   form.description = ''
   form.accent = 'pink'
+  form.thumbnailPhotoIds = []
   modalOpen.value = true
 }
 
@@ -60,6 +62,7 @@ function openEdit(album) {
   form.name = album.name
   form.description = album.description || ''
   form.accent = album.accent || 'pink'
+  form.thumbnailPhotoIds = album.thumbnail_photo_id ? [album.thumbnail_photo_id] : []
   modalOpen.value = true
 }
 
@@ -76,6 +79,7 @@ async function save() {
       accent: form.accent,
     }
     if (editing.value) {
+      payload.thumbnail_photo_id = form.thumbnailPhotoIds[0] ?? null
       await api.patch(`/albums/${editing.value.id}`, payload)
       toast.success('Album updated.')
     } else {
@@ -275,6 +279,8 @@ onMounted(load)
             </button>
           </div>
         </div>
+        <CategoryThumbnailPicker v-if="modalOpen && editing" :key="editing.id"
+          v-model="form.thumbnailPhotoIds" :album-id="editing.id" :max-selection="1" :disabled="saving" />
       </form>
       <template #footer>
         <button class="btn btn--ghost" type="button" @click="modalOpen = false">{{ $t('Cancel') }}</button>

@@ -14,6 +14,7 @@ import { useToastStore } from '../stores/toast'
 import AppShell from '../components/AppShell.vue'
 import BaseModal from '../components/BaseModal.vue'
 import CategoryModal from '../components/CategoryModal.vue'
+import AlbumCoverModal from '../components/AlbumCoverModal.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Icon from '../components/Icon.vue'
@@ -36,6 +37,7 @@ const albumId = computed(() => Number(route.params.id))
 const canEdit = computed(() => auth.canEdit)
 
 const album = ref(null)
+const albumCoverOpen = ref(false)
 const treeData = ref({ tree: [], total_photos: 0, uncategorized: 0, category_count: 0 })
 const photos = ref([])
 const total = ref(0)
@@ -503,6 +505,9 @@ onMounted(() => {
             </div>
           </div>
           <div class="album-banner__actions">
+            <button v-if="canEdit" class="btn btn--ghost" type="button" @click="albumCoverOpen = true">
+              <Icon name="image" :size="18" /> {{ $t('Album thumbnail') }}
+            </button>
             <button v-if="canEdit" class="btn btn--ghost" type="button" @click="openCategoryCreate(uploadCategory)">
               <Icon name="folderPlus" :size="18" /> {{ $t('New category') }}
             </button>
@@ -644,6 +649,9 @@ onMounted(() => {
       :category-id="reviewCategory" :uncategorized="reviewUncategorized"
       @close="reviewOpen = false; fetchPhotos(1, false)" />
 
+    <AlbumCoverModal v-if="album && canEdit" :key="album.id" :open="albumCoverOpen" :album="album"
+      @close="albumCoverOpen = false" @saved="album = $event" />
+
     <CategoryModal
       :open="categoryForm.open"
       :album-id="albumId"
@@ -673,6 +681,7 @@ onMounted(() => {
       @edit="openPhotoEdit"
       @delete="requestPhotoDelete"
       @rated="onPhotoSaved"
+      @thumbnail-changed="onCategorySaved"
     />
 
     <ConfirmDialog

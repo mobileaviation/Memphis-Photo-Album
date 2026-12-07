@@ -120,6 +120,7 @@ class AlbumOut(ORMModel):
     member_count: int = 0
     cover_photo_id: int | None = None
     cover_version: str | None = None
+    thumbnail_photo_id: int | None = None
 
 
 class AlbumCreate(BaseModel):
@@ -132,6 +133,11 @@ class AlbumUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     description: str | None = Field(default=None, max_length=2000)
     accent: str | None = Field(default=None, max_length=20)
+    thumbnail_photo_id: int | None = Field(default=None, gt=0)
+
+
+class AlbumCoverUpdate(BaseModel):
+    thumbnail_photo_id: int | None = Field(..., gt=0)
 
 
 # ------------------------------------------------------------------ categories
@@ -150,6 +156,7 @@ class CategoryOut(BaseModel):
     photo_count: int = 0
     total_photos: int = 0
     preview_photos: list[CategoryPreviewPhoto] = Field(default_factory=list)
+    thumbnail_photo_ids: list[int] = Field(default_factory=list)
     children: list["CategoryOut"] = Field(default_factory=list)
 
 
@@ -166,6 +173,14 @@ class CategoryUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=1000)
     parent_id: int | None = None
     sort_order: int | None = None
+    thumbnail_photo_ids: list[int] | None = Field(default=None, max_length=3)
+
+    @field_validator("thumbnail_photo_ids")
+    @classmethod
+    def valid_thumbnail_ids(cls, value):
+        if value is not None and (any(photo_id < 1 for photo_id in value) or len(set(value)) != len(value)):
+            raise ValueError("Choose up to three distinct photos with positive IDs.")
+        return value
 
 
 # ---------------------------------------------------------------------- photos

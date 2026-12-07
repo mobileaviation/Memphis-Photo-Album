@@ -18,6 +18,16 @@ def upgrade_schema(engine: Engine) -> None:
         if "rating" not in columns:
             connection.execute(text("ALTER TABLE photos ADD COLUMN IF NOT EXISTS rating INTEGER NOT NULL DEFAULT 0"))
     inspector = inspect(engine)
+    if inspector.has_table("albums"):
+        album_columns = {column["name"] for column in inspector.get_columns("albums")}
+        if "thumbnail_photo_id" not in album_columns:
+            with engine.begin() as connection:
+                connection.execute(text("ALTER TABLE albums ADD COLUMN IF NOT EXISTS thumbnail_photo_id INTEGER NULL"))
+    if inspector.has_table("categories"):
+        category_columns = {column["name"] for column in inspector.get_columns("categories")}
+        if "thumbnail_photo_ids" not in category_columns:
+            with engine.begin() as connection:
+                connection.execute(text("ALTER TABLE categories ADD COLUMN IF NOT EXISTS thumbnail_photo_ids JSON NULL"))
     photo_indexes = {index["name"] for index in inspector.get_indexes("photos")}
     if "ix_photos_album_rating" not in photo_indexes:
         with engine.begin() as connection:

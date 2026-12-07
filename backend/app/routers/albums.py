@@ -7,10 +7,10 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..deps import ensure_album_access, get_current_user, require_admin
+from ..deps import ensure_album_access, get_current_user, require_admin, require_editor
 from ..media import delete_album_files
 from ..models import Album, Category, Photo, User
-from ..schemas import AlbumCreate, AlbumOut, AlbumUpdate, CategoryOut, MessageOut
+from ..schemas import AlbumCoverUpdate, AlbumCreate, AlbumOut, AlbumUpdate, CategoryOut, MessageOut
 from ..serializers import album_out, build_category_tree
 
 router = APIRouter(prefix="/albums", tags=["albums"])
@@ -40,6 +40,14 @@ def _unique_slug(db: Session, name: str, exclude_id: int | None = None) -> str:
 def _clean_accent(value: str | None) -> str:
     value = (value or "pink").lower()
     return value if value in ACCENTS else "pink"
+
+
+def _set_thumbnail(db: Session, album: Album, photo_id: int | None) -> None:
+    if photo_id is not None:
+        photo = db.get(Photo, photo_id)
+        if not photo or photo.album_id != album.id:
+            raise HTTPException(status_code=400, detail="Choose a photo from this album.")
+    album.thumbnail_photo_id = photo_id
 
 
 @router.get("", response_model=list[AlbumOut])
@@ -94,6 +102,8 @@ def update_album(
     album = db.get(Album, album_id)
     if not album:
         raise HTTPException(status_code=404, detail="Album not found.")
+    if "thumbnail_photo_id" in payload.model_fields_set:
+        _set_thumbnail(db, album, payload.thumbnail_photo_id)
     if payload.name is not None:
         album.name = payload.name.strip()
         album.slug = _unique_slug(db, payload.name, exclude_id=album.id)
@@ -101,6 +111,20 @@ def update_album(
         album.description = payload.description.strip() or None
     if payload.accent is not None:
         album.accent = _clean_accent(payload.accent)
+    db.commit()
+    db.refresh(album)
+    return album_out(db, album)
+
+
+@router.patch("/{album_id}/cover", response_model=AlbumOut)
+def update_album_cover(
+    album_id: int,
+    payload: AlbumCoverUpdate,
+    user: User = Depends(require_editor),
+    db: Session = Depends(get_db),
+) -> AlbumOut:
+    album = ensure_album_access(db, user, album_id, write=True)
+    _set_thumbnail(db, album, payload.thumbnail_photo_id)
     db.commit()
     db.refresh(album)
     return album_out(db, album)

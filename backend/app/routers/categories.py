@@ -98,6 +98,16 @@ def update_category(
     category = _get_category(db, category_id)
     ensure_album_access(db, user, category.album_id, write=True)
 
+    if "thumbnail_photo_ids" in payload.model_fields_set:
+        thumbnail_ids = payload.thumbnail_photo_ids or []
+        if thumbnail_ids:
+            allowed_categories = descendant_ids(db, category.album_id, category.id)
+            valid = db.query(Photo.id).filter(
+                Photo.id.in_(thumbnail_ids), Photo.album_id == category.album_id,
+                Photo.category_id.in_(allowed_categories)).all()
+            if len(valid) != len(thumbnail_ids):
+                raise HTTPException(status_code=400, detail="Choose photos from this category or its subcategories.")
+
     new_parent_id = category.parent_id
     if "parent_id" in payload.model_fields_set:
         new_parent_id = payload.parent_id
@@ -122,6 +132,8 @@ def update_category(
             db, category.album_id, new_parent_id, new_name, exclude_id=category.id
         )
 
+    if "thumbnail_photo_ids" in payload.model_fields_set:
+        category.thumbnail_photo_ids = payload.thumbnail_photo_ids or None
     category.name = new_name
     if "description" in payload.model_fields_set:
         category.description = (payload.description or "").strip() or None
@@ -150,6 +162,7 @@ def update_category(
         "name": category.name,
         "description": category.description,
         "sort_order": category.sort_order,
+        "thumbnail_photo_ids": category.thumbnail_photo_ids or [],
     }
 
 

@@ -17,12 +17,28 @@ const props = defineProps({
   startIndex: { type: Number, default: 0 },
   editable: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close', 'edit', 'delete', 'rated'])
+const emit = defineEmits(['close', 'edit', 'delete', 'rated', 'thumbnail-changed'])
 
 const toast = useToastStore()
 const ratingSaving = ref(false)
 const faceReviewOpen = ref(false)
 const scanningFaces = ref(false)
+const thumbnailSaving = ref(false)
+
+async function setCategoryThumbnail() {
+  const photo = current.value
+  if (!props.open || !props.editable || !photo?.category_id || thumbnailSaving.value) return
+  thumbnailSaving.value = true
+  try {
+    await api.patch(`/categories/${photo.category_id}`, { thumbnail_photo_ids: [photo.id] })
+    emit('thumbnail-changed')
+    toast.success(t('Category thumbnail updated.'))
+  } catch (error) {
+    toast.error(apiError(error))
+  } finally {
+    thumbnailSaving.value = false
+  }
+}
 
 async function detectFaces() {
   if (!current.value || scanningFaces.value) return
@@ -274,6 +290,11 @@ onBeforeUnmount(() => {
               >
                 <Icon name="edit" :size="18" />
               </button>
+              <button v-if="editable && current.category_id" class="lb-btn" type="button"
+                :disabled="thumbnailSaving" :title="$t('Use as category thumbnail')"
+                :aria-label="$t('Use as category thumbnail')" @click.stop="setCategoryThumbnail">
+                <Icon name="image" :size="18" />
+              </button>
               <button class="lb-btn" type="button" :aria-label="$t('Close viewer')" @click.stop="close">
                 <Icon name="close" :size="20" />
               </button>
@@ -440,6 +461,10 @@ onBeforeUnmount(() => {
             >
               <Icon name="download" :size="16" /> {{ $t('Download') }}
             </a>
+            <button v-if="editable && current.category_id" class="btn btn--sm" type="button"
+              :disabled="thumbnailSaving" @click="setCategoryThumbnail">
+              <Icon name="image" :size="16" /> {{ $t('Use as category thumbnail') }}
+            </button>
             <button v-if="editable" class="btn btn--sm btn--yellow" type="button" @click="emit('edit', current)">
               <Icon name="edit" :size="16" /> {{ $t('Edit details') }}
             </button>

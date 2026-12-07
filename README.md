@@ -19,6 +19,15 @@ Vue 3, Vite, FastAPI, SQLAlchemy and MariaDB.
 - Editors and administrators can rate photos from 1 to 5 stars. Higher-rated photos
   are preferred as album and category thumbnails, and ratings can be used to sort
   or filter a view.
+- Admins and members can override category thumbnails in **Edit category**:
+  choose up to three photos, in display order, from that category or its
+  subcategories. **Use automatic thumbnails** restores the default selection.
+  Deleted photos and photos moved out of the category subtree are ignored.
+  In the photo viewer, **Use as category thumbnail** sets that photo as its
+  category’s single thumbnail directly (admin/member; categorized photos only).
+- Albums also support a manually chosen cover: use **Album thumbnail** inside
+  an album (admin/member), or the picker in **Edit album** (admin). Choose one
+  photo from anywhere in that album, or reset to the automatic rated-photo cover.
 - Dutch and English with browser-language detection and a remembered manual choice.
 - Background face-region detection and on-device matching against named faces in
   the same album. Strong, unambiguous matches (70% or higher by default) are
